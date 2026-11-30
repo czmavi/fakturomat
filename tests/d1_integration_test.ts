@@ -8,6 +8,7 @@ import { assert, rejects, testRuntime } from "./d1_test_helper.ts";
 import { D1OrganizationRepository } from "@/repositories/organization_repository.ts";
 import { D1ContactRepository } from "@/repositories/contact_repository.ts";
 import { D1BankAccountRepository } from "@/repositories/bank_account_repository.ts";
+import { D1BankConnectionRepository } from "@/repositories/bank_connection_repository.ts";
 import { D1InvoiceNumberSequenceRepository } from "@/repositories/invoice_number_sequence_repository.ts";
 import { D1InvoiceRepository } from "@/repositories/invoice_repository.ts";
 import { D1InvoiceTemplateRepository } from "@/repositories/invoice_template_repository.ts";
@@ -16,6 +17,7 @@ import { D1BankTransactionRepository } from "@/repositories/bank_transaction_rep
 import { D1InvoicePaymentRepository } from "@/repositories/invoice_payment_repository.ts";
 import { D1ExpensePaymentRepository } from "@/repositories/expense_payment_repository.ts";
 import { D1DashboardRepository } from "@/repositories/dashboard_repository.ts";
+import { createBankConnectionService } from "@/services/banking/bank_connection_service.ts";
 import { InvoiceService } from "@/services/invoice_service.ts";
 import { ExpenseService } from "@/services/expense_service.ts";
 import {
@@ -326,7 +328,29 @@ Deno.test("D1/R2 lifecycle, exact amounts, authentication, immutable documents, 
         vatLines: [],
       });
       assert(expense?.totalAmount === "0.30");
-      await sql`INSERT INTO bank_connections(id,organization_id,bank_account_id,provider,encrypted_credentials,status) VALUES (${crypto.randomUUID()},${organizationId},${bank.id},'FIO','test','CONFIGURED')`;
+      const connections = createBankConnectionService(
+        new D1BankConnectionRepository(),
+      );
+      const connectionInput = {
+        ...scope,
+        bankAccountId: bank.id,
+        token: "FioTestToken1234567890",
+        enabled: true,
+      };
+      assert(
+        (await connections.configureFio(connectionInput))?.status ===
+          "CONFIGURED",
+      );
+      assert(
+        (await connections.credentialsForSync(connectionInput))?.token ===
+          connectionInput.token,
+      );
+      assert(
+        await connections.configureFio({
+          ...connectionInput,
+          userId: crypto.randomUUID(),
+        }) === null,
+      );
       const movements = new D1BankTransactionRepository();
       const movement = {
         bookingDate: "2026-10-18",

@@ -101,7 +101,7 @@ export class D1BankConnectionRepository implements BankConnectionRepository {
     bankAccountId: string,
     userId: string,
   ): Promise<boolean> {
-    const rows = await this.sql<{ exists: boolean }[]>`
+    const rows = await this.sql<{ allowed: boolean }[]>`
       SELECT EXISTS (
         SELECT 1
         FROM bank_accounts
@@ -110,9 +110,9 @@ export class D1BankConnectionRepository implements BankConnectionRepository {
         WHERE bank_accounts.id = ${bankAccountId}
           AND bank_accounts.organization_id = ${organizationId}
           AND memberships.user_id = ${userId}
-      ) AS exists
+      ) AS allowed
     `;
-    return rows[0]?.exists ?? false;
+    return rows[0]?.allowed ?? false;
   }
 
   async findForUser(
