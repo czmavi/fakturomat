@@ -29,23 +29,22 @@ jobs:
     steps:
       - uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
         id: metadata
-        with:
-          compat-lookup: true
-      - name: Evaluate compatibility for automatic merge
+      - name: Classify dependency updates
         id: policy
         env:
           UPDATES: ${{ steps.metadata.outputs.updated-dependencies-json }}
         run: |
+          set -euo pipefail
           eligible=$(jq -r 'type == "array" and length > 0 and
-            all(.[]; (.prevVersion | length) > 0 and (.newVersion | length) > 0 and .compatScore == 100)' <<< "$UPDATES")
+            all(.[]; .updateType == "version-update:semver-minor" or
+                     .updateType == "version-update:semver-patch")' <<< "${UPDATES:-[]}")
           echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
           if [[ "$eligible" != true ]]; then
-            echo "Manual review required. Dependabot did not confirm 100% compatibility for every update." >> "$GITHUB_STEP_SUMMARY"
+            echo "Manual review required for major or unclassified updates." >> "$GITHUB_STEP_SUMMARY"
           fi
-          jq -r '.[] | "\(.dependencyName): \(if .compatScore == 0 then "unknown or 0%" else "\(.compatScore)%" end)"' <<< "$UPDATES"
-      - name: Eligible for automatic merge
+      - name: Eligible minor or patch update
         if: steps.policy.outputs.eligible == 'true'
-        run: echo "Every update has a 100% compatibility score."
+        run: echo "Dependabot classified every update as minor or patch."
 
   checks:
     name: Checks

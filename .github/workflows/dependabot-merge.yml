@@ -13,7 +13,7 @@ permissions:
   actions: read
 
 jobs:
-  merge:
+  verify:
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
@@ -21,6 +21,8 @@ jobs:
       startsWith(github.event.workflow_run.head_branch, 'dependabot/')
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      number: ${{ steps.eligible.outputs.number }}
     env:
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
@@ -43,7 +45,7 @@ jobs:
           jobs=$(gh api --paginate --slurp \
             "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID/attempts/$CI_ATTEMPT/jobs")
           if ! jq -e 'any(.[].jobs[]; .name == "Dependabot compatibility" and
-            .conclusion == "success" and any(.steps[]?; .name == "Eligible for automatic merge" and
+            .conclusion == "success" and any(.steps[]?; .name == "Eligible minor or patch update" and
             .conclusion == "success"))' <<< "$jobs" > /dev/null; then
             echo "No automatic merge approval for this CI run. Leaving PR open for review."
             exit 0
@@ -63,21 +65,56 @@ jobs:
             all(.[]; .state == "SUCCESS" or
               (.workflow == "CI and deploy" and .name == "deploy" and .state == "SKIPPED"))
           ' <<< "$checks"
-          pr=$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" \
-            --json baseRefName,headRefOid,isDraft,labels,mergeStateStatus,reviewDecision,state)
-          jq -e --arg sha "$HEAD_SHA" '.state == "OPEN" and .headRefOid == $sha and
-            .baseRefName == "main" and .isDraft == false and .mergeStateStatus == "CLEAN" and
-            all(.labels[]; .name != "compatibility-issue") and
-            (.reviewDecision != "CHANGES_REQUESTED" and .reviewDecision != "REVIEW_REQUIRED")' <<< "$pr"
           echo "number=$number" >> "$GITHUB_OUTPUT"
 
-      - name: Merge the tested commit
-        if: steps.eligible.outputs.number != ''
+  merge:
+    needs: verify
+    if: needs.verify.outputs.number != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      dispatch: ${{ steps.merge.outputs.dispatch }}
+    env:
+      PR_NUMBER: ${{ needs.verify.outputs.number }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Check current merge and review state
+        id: ready
         env:
-          GH_TOKEN: ${{ secrets.DEPENDABOT_MERGE_TOKEN }}
-          PR_NUMBER: ${{ steps.eligible.outputs.number }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          : "${GH_TOKEN:?Set the DEPENDABOT_MERGE_TOKEN Actions secret}"
+          pr=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --json baseRefName,headRefOid,isDraft,labels,mergeStateStatus,reviewDecision,state)
+          ready=$(jq -r --arg sha "$HEAD_SHA" '.state == "OPEN" and .headRefOid == $sha and
+            .baseRefName == "main" and .isDraft == false and .mergeStateStatus == "CLEAN" and
+            all(.labels[]; .name != "compatibility-issue") and
+            (.reviewDecision != "CHANGES_REQUESTED" and .reviewDecision != "REVIEW_REQUIRED")' <<< "$pr")
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+
+      - name: Merge the tested commit
+        id: merge
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDABOT_MERGE_TOKEN || github.token }}
+          USES_BUILTIN_TOKEN: ${{ secrets.DEPENDABOT_MERGE_TOKEN == '' }}
+        run: |
+          set -euo pipefail
           gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/merge" \
             -f sha="$HEAD_SHA" -f merge_method=merge | jq -e '.merged == true'
+          echo "dispatch=$USES_BUILTIN_TOKEN" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: merge
+    if: needs.merge.outputs.dispatch == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      # A push made by GITHUB_TOKEN does not trigger the push workflow.
+      - name: Start production CI on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main --repo "$GITHUB_REPOSITORY"

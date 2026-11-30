@@ -70,19 +70,20 @@ neprovádí import PostgreSQL, reset databáze ani opakované vytváření uživ
 
 ### Automatické slučování Dependabot PR
 
-Po úspěšném CI může workflow `Merge Dependabot updates` sloučit do `main` PR s
-podepsaným aktualizačním commitem od Dependabotu. Každá aktualizovaná závislost
-musí mít pro daný přechod skóre kompatibility 100 %. Při nižším nebo neznámém
-skóre může CI úspěšně projít a PR zůstane k ručnímu posouzení. Štítkem
-`compatibility-issue` lze automatické sloučení zastavit i při zeleném CI.
+Workflow `Merge Dependabot updates` automaticky sloučí do `main` PR s jedním
+podepsaným commitem od Dependabotu, pokud všechny změny závislostí označil jako
+minor nebo patch a prošly kontroly včetně testů a sestavení ve Workers runtime.
+U skupinových PR se pravidlo vztahuje na každý balíček. Změny hlavní verze a
+aktualizace bez určeného typu vyžadují ruční posouzení. Automatické sloučení
+pozastaví také štítek `compatibility-issue`, konflikt nebo požadovaná revize.
 
-Do **Settings → Secrets and variables → Actions** přidejte repository secret
-`DEPENDABOT_MERGE_TOKEN`. Použijte fine-grained PAT omezený na tento repozitář s
-oprávněním **Contents: Read and write**, pro aktualizace souborů v
-`.github/workflows` také **Workflows: Read and write**. Token použije až
-poslední krok pro merge konkrétního otestovaného SHA. Push po sloučení tím
-spustí běžné produkční CI a nasazení. Po obnovení tokenu lze neúspěšný merge job
-zopakovat.
+Po sloučení pomocí vestavěného `GITHUB_TOKEN` spustí workflow na větvi `main`
+produkční CI přes `workflow_dispatch`. Pokud tento krok selže, lze v GitHub
+Actions zopakovat neúspěšný job. Je-li nastavený repository secret
+`DEPENDABOT_MERGE_TOKEN`, použije se pro sloučení a produkční CI spustí běžný
+push. Pro tento volitelný fine-grained PAT stačí oprávnění **Contents: Read and
+write** k tomuto repozitáři. Pro změny v `.github/workflows` potřebuje také
+**Workflows: Read and write**.
 
 ## Běžný release
 
