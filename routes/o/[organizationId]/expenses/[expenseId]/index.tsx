@@ -364,7 +364,7 @@ export default define.page<typeof handler>(({ data, params, state }) => {
                 <div>
                   <h2 class="text-lg font-semibold">Spárované úhrady</h2>
                   <p class="mt-1 text-sm text-[#667169]">
-                    Ručně přiřazené odchozí bankovní pohyby.
+                    Odchozí bankovní pohyby přiřazené k tomuto nákladu.
                   </p>
                 </div>
                 <a
@@ -377,7 +377,11 @@ export default define.page<typeof handler>(({ data, params, state }) => {
               <ul class="mt-4 space-y-2 text-sm">
                 {data.payments.map((payment) => (
                   <li class="flex justify-between gap-4 rounded-lg bg-[#f4f1ea] px-3 py-2">
-                    <span>Bankovní pohyb</span>
+                    <span>
+                      {payment.matchType === "AUTO"
+                        ? "Automaticky spárováno"
+                        : "Ručně spárováno"}
+                    </span>
                     <strong>
                       {formatBankAmountForDisplay(payment.amount, false)}{" "}
                       {expense.currency}

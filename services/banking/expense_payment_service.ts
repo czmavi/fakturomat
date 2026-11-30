@@ -51,9 +51,11 @@ export function suggestExpensePayments(
   return candidates
     .filter((expense) => expense.currency === transaction.currency)
     .map((expense) => {
-      const variableSymbolMatches = transaction.variableSymbol !== null &&
-        documentVariableSymbol(expense.supplierInvoiceNumber) ===
-          transaction.variableSymbol;
+      const symbol = expense.variableSymbol ??
+        documentVariableSymbol(expense.supplierInvoiceNumber);
+      const bankSymbol = transaction.variableSymbol?.replace(/^0+/, "");
+      const variableSymbolMatches = Boolean(bankSymbol) &&
+        symbol?.replace(/^0+/, "") === bankSymbol;
       const amountMatches = decimalUnits(expense.remainingAmount) === remaining;
       return { expense, variableSymbolMatches, amountMatches };
     })

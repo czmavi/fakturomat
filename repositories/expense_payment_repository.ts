@@ -14,6 +14,7 @@ interface ExpensePaymentRow {
   expense_document_number: string | null;
   bank_transaction_id: string;
   amount: string;
+  match_type: ExpensePayment["matchType"];
   created_by: string | null;
   created_at: Date;
 }
@@ -22,6 +23,7 @@ interface ExpenseCandidateRow {
   id: string;
   supplier_name: string;
   supplier_invoice_number: string | null;
+  variable_symbol: string | null;
   description: string;
   currency: string;
   total_amount: string;
@@ -38,6 +40,7 @@ function paymentFromRow(row: ExpensePaymentRow): ExpensePayment {
     expenseDocumentNumber: row.expense_document_number,
     bankTransactionId: row.bank_transaction_id,
     amount: row.amount,
+    matchType: row.match_type,
     createdBy: row.created_by,
     createdAt: row.created_at,
   };
@@ -48,6 +51,7 @@ function candidateFromRow(row: ExpenseCandidateRow): PaymentExpenseCandidate {
     id: row.id,
     supplierName: row.supplier_name,
     supplierInvoiceNumber: row.supplier_invoice_number,
+    variableSymbol: row.variable_symbol,
     description: row.description,
     currency: row.currency,
     totalAmount: row.total_amount,
@@ -62,6 +66,11 @@ export type ManualExpenseMatchResult =
   | { kind: "not_matchable" };
 
 export interface ExpensePaymentRepository {
+  autoMatchForUser(input: {
+    organizationId: string;
+    userId: string;
+    bankAccountId: string;
+  }): Promise<number>;
   manualMatchForUser(input: {
     organizationId: string;
     userId: string;
@@ -94,12 +103,62 @@ const PAYMENT_SELECT = `
   expense_payments.expense_id,
   expenses.supplier_name AS expense_supplier_name,
   expenses.supplier_invoice_number AS expense_document_number,
-  expense_payments.bank_transaction_id, expense_payments.amount,
+  expense_payments.bank_transaction_id, expense_payments.amount, expense_payments.match_type,
   expense_payments.created_by, expense_payments.created_at
 `;
 
 export class D1ExpensePaymentRepository implements ExpensePaymentRepository {
   constructor(private readonly sql: Sql = getDb()) {}
+
+  async autoMatchForUser(input: {
+    organizationId: string;
+    userId: string;
+    bankAccountId: string;
+  }): Promise<number> {
+    return await this.sql.begin(async (tx) => {
+      // Group each side before joining: a repeated payment or document is ambiguous.
+      const pairs = await tx<
+        { movement_id: string; expense_id: string; amount: string }[]
+      >`
+        WITH movements AS (
+          SELECT MIN(b.id) AS movement_id, MIN(b.bank_account_id) AS bank_account_id,
+            -b.amount AS debit, b.currency, LTRIM(b.variable_symbol, '0') AS symbol
+          FROM bank_transactions b
+          WHERE b.organization_id = ${input.organizationId} AND b.amount < 0
+            AND LENGTH(b.variable_symbol) BETWEEN 1 AND 10
+            AND b.variable_symbol NOT GLOB '*[^0-9]*'
+            AND NOT EXISTS (SELECT 1 FROM expense_payments p WHERE p.bank_transaction_id = b.id)
+          GROUP BY debit, b.currency, symbol
+          HAVING COUNT(*) = 1
+        ), documents AS (
+          SELECT MIN(e.id) AS expense_id, e.total_amount, e.currency,
+            LTRIM(COALESCE(NULLIF(json_extract(e.invoice_details, '$.variableSymbol'), ''),
+              CASE WHEN LENGTH(e.supplier_invoice_number) BETWEEN 1 AND 10
+                AND e.supplier_invoice_number NOT GLOB '*[^0-9]*'
+                THEN e.supplier_invoice_number END), '0') AS symbol
+          FROM expenses e
+          WHERE e.organization_id = ${input.organizationId}
+            AND NOT EXISTS (SELECT 1 FROM expense_payments p WHERE p.expense_id = e.id)
+          GROUP BY e.total_amount, e.currency, symbol
+          HAVING COUNT(*) = 1
+        )
+        SELECT movements.movement_id, documents.expense_id, movements.debit AS amount
+        FROM movements JOIN documents USING (currency, symbol)
+        WHERE movements.debit = documents.total_amount AND movements.symbol <> ''
+          AND movements.bank_account_id = ${input.bankAccountId}
+          AND EXISTS (SELECT 1 FROM organization_memberships
+            WHERE organization_id = ${input.organizationId} AND user_id = ${input.userId})
+      `;
+      for (const pair of pairs) {
+        tx.queue(tx`
+          INSERT INTO expense_payments (id, organization_id, expense_id, bank_transaction_id, amount, match_type)
+          VALUES (${crypto.randomUUID()}, ${input.organizationId}, ${pair.expense_id},
+            ${pair.movement_id}, ${money(pair.amount)}, 'AUTO')
+        `);
+      }
+      return pairs.length;
+    });
+  }
 
   async manualMatchForUser(input: {
     organizationId: string;
@@ -180,7 +239,7 @@ export class D1ExpensePaymentRepository implements ExpensePaymentRepository {
         RETURNING id, organization_id, expense_id,
           ${expense.supplier_name} AS expense_supplier_name,
           ${expense.supplier_invoice_number} AS expense_document_number,
-          bank_transaction_id, amount, created_by, created_at
+          bank_transaction_id, amount, match_type, created_by, created_at
       `);
         return transaction.after(() =>
           inserted.value[0]
@@ -304,6 +363,7 @@ export class D1ExpensePaymentRepository implements ExpensePaymentRepository {
     const rows = await this.sql<ExpenseCandidateRow[]>`
       SELECT expenses.id, expenses.supplier_name,
         expenses.supplier_invoice_number, expenses.description,
+        NULLIF(json_extract(expenses.invoice_details, '$.variableSymbol'), '') AS variable_symbol,
         expenses.currency, expenses.total_amount,
         COALESCE(SUM(expense_payments.amount), 0) AS paid_amount,
         (expenses.total_amount - COALESCE(SUM(expense_payments.amount), 0))

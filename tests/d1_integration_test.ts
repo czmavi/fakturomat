@@ -31,6 +31,79 @@ import {
 } from "@/services/storage/r2_storage.ts";
 import { D1InvoiceDocumentRepository } from "@/repositories/invoice_document_repository.ts";
 
+Deno.test("outgoing payments match one expense only for an unambiguous amount, currency and symbol", async () => {
+  const env = testRuntime();
+  try {
+    await withRuntime(env, async () => {
+      const sql = getDb();
+      await sql`INSERT INTO users (id,email,display_name) VALUES ('u','u@example.test','Owner')`;
+      await sql`INSERT INTO organizations (id,type,official_name,display_name) VALUES ('org','SRO','Firma','Firma')`;
+      await sql`INSERT INTO organization_memberships (organization_id,user_id,role) VALUES ('org','u','OWNER')`;
+      await sql`INSERT INTO bank_accounts (id,organization_id,name,currency,account_number,bank_code)
+        VALUES ('bank','org','Main','CZK','123456789','2010'), ('other','org','Other','CZK','987654321','2010')`;
+      const addExpense = (
+        id: string,
+        vs: string,
+        number: string,
+        currency = "CZK",
+      ) =>
+        sql`INSERT INTO expenses (id,organization_id,document_type,supplier_name,description,
+          supplier_invoice_number,invoice_details,currency,total_amount)
+          VALUES (${id},'org','INVOICE','Supplier','Expense',${number},
+            ${sql.json({ variableSymbol: vs })},${currency},10000)`;
+      const addMovement = (
+        id: string,
+        vs: string,
+        amount = -10000,
+        account = "bank",
+      ) =>
+        sql`INSERT INTO bank_transactions (id,organization_id,bank_account_id,provider,provider_transaction_id,
+          booking_date,currency,amount,variable_symbol,raw_data)
+          VALUES (${id},'org',${account},'FIO',${id},'2026-11-05','CZK',${amount},${vs},'{}')`;
+      await addExpense("exact", "00042", "wrong-number");
+      await addMovement("one", "42");
+      await addExpense("legacy", "", "73");
+      await addMovement("two", "73");
+      await addExpense("dup-1", "12", "");
+      await addExpense("dup-2", "12", "");
+      await addMovement("three", "12");
+      await addExpense("ambiguous", "99", "");
+      await addMovement("four", "99");
+      await addMovement("five", "99", -10000, "other");
+      await addExpense("wrong-currency", "13", "", "EUR");
+      await addMovement("six", "13");
+      await addExpense("wrong-amount", "14", "");
+      await addMovement("seven", "14", -9999);
+      await addExpense("incoming", "15", "");
+      await addMovement("eight", "15", 10000);
+      await addExpense("explicit-wins", "16", "17");
+      await addMovement("nine", "17");
+      await addExpense("other-account", "18", "");
+      await addMovement("ten", "18", -10000, "other");
+      const repo = new D1ExpensePaymentRepository();
+      const scope = {
+        organizationId: "org",
+        bankAccountId: "bank",
+        userId: "u",
+      };
+      assert(
+        await repo.autoMatchForUser({ ...scope, userId: "outsider" }) === 0,
+      );
+      assert(await repo.autoMatchForUser(scope) === 2);
+      assert(await repo.autoMatchForUser(scope) === 0);
+      for (const [expense, movement] of [["exact", "one"], ["legacy", "two"]]) {
+        const [p] = await repo.listForExpenseForUser("org", expense, "u");
+        assert(
+          p?.matchType === "AUTO" && p.bankTransactionId === movement &&
+            p.amount === "1.00",
+        );
+      }
+    });
+  } finally {
+    env.DB.sqlite.close();
+  }
+});
+
 Deno.test("D1/R2 lifecycle, exact amounts, authentication, immutable documents, tenant scope and payments", async () => {
   const env = testRuntime();
   try {
@@ -403,7 +476,8 @@ Deno.test("D1/R2 lifecycle, exact amounts, authentication, immutable documents, 
         bankTransactionId: outgoing.id,
       });
       assert(
-        match.kind === "matched" && match.payment.amount === "0.30",
+        match.kind === "matched" && match.payment.amount === "0.30" &&
+          match.payment.matchType === "MANUAL",
         JSON.stringify(match),
       );
       await rejects(() =>

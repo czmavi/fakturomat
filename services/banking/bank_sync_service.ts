@@ -1,3 +1,7 @@
+import {
+  D1ExpensePaymentRepository,
+  type ExpensePaymentRepository,
+} from "@/repositories/expense_payment_repository.ts";
 import type { BankAccount } from "@/domain/banking/types.ts";
 import type { BankAccountRepository } from "@/repositories/bank_account_repository.ts";
 import {
@@ -42,6 +46,7 @@ export interface BankSyncSummary {
   fetched: number;
   inserted: number;
   autoMatched: number;
+  autoMatchedExpenses: number;
   dateFrom: string;
   dateTo: string;
 }
@@ -109,6 +114,7 @@ export class BankSyncService {
     private readonly transactionRepository: BankTransactionRepository,
     private readonly provider: BankProvider,
     private readonly paymentService: InvoicePaymentService,
+    private readonly expensePayments: ExpensePaymentRepository,
   ) {}
 
   async sync(input: {
@@ -186,10 +192,14 @@ export class BankSyncService {
       bankAccountId: input.bankAccountId,
     });
     if (autoMatched === null) return null;
+    const autoMatchedExpenses = await this.expensePayments.autoMatchForUser(
+      input,
+    );
     return {
       fetched: result.transactions.length,
       inserted: imported.inserted,
       autoMatched,
+      autoMatchedExpenses,
       dateFrom: input.dateFrom,
       dateTo: input.dateTo,
     };
@@ -215,5 +225,6 @@ export function createBankSyncService(): BankSyncService {
     new D1BankTransactionRepository(),
     new FioBankProvider(),
     new InvoicePaymentService(new D1InvoicePaymentRepository()),
+    new D1ExpensePaymentRepository(),
   );
 }

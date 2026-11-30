@@ -59,7 +59,12 @@ interface PageData {
   syncDateTo: string;
   error: string | null;
   syncSummary:
-    | { fetched: number; inserted: number; autoMatched: number }
+    | {
+      fetched: number;
+      inserted: number;
+      autoMatched: number;
+      autoMatchedExpenses: number;
+    }
     | null;
   matched: boolean;
   unmatched: boolean;
@@ -169,6 +174,9 @@ async function loadPageData(input: {
   const fetched = Number(input.url.searchParams.get("fetched"));
   const inserted = Number(input.url.searchParams.get("inserted"));
   const autoMatched = Number(input.url.searchParams.get("auto_matched"));
+  const autoMatchedExpenses = Number(
+    input.url.searchParams.get("auto_matched_expenses"),
+  );
   const synced = input.url.searchParams.get("synced") === "1";
   return {
     accounts,
@@ -186,8 +194,9 @@ async function loadPageData(input: {
     error: input.error ?? null,
     syncSummary: synced && Number.isSafeInteger(fetched) && fetched >= 0 &&
         Number.isSafeInteger(inserted) && inserted >= 0 &&
-        Number.isSafeInteger(autoMatched) && autoMatched >= 0
-      ? { fetched, inserted, autoMatched }
+        Number.isSafeInteger(autoMatched) && autoMatched >= 0 &&
+        Number.isSafeInteger(autoMatchedExpenses) && autoMatchedExpenses >= 0
+      ? { fetched, inserted, autoMatched, autoMatchedExpenses }
       : null,
     matched: input.url.searchParams.get("matched") === "1",
     unmatched: input.url.searchParams.get("unmatched") === "1",
@@ -346,7 +355,7 @@ export const handler = define.handlers<PageData>({
         return new Response("Připojení nebylo nalezeno.", { status: 404 });
       }
       return ctx.redirect(
-        `/o/${ctx.params.organizationId}/banking?synced=1&fetched=${result.fetched}&inserted=${result.inserted}&auto_matched=${result.autoMatched}`,
+        `/o/${ctx.params.organizationId}/banking?synced=1&fetched=${result.fetched}&inserted=${result.inserted}&auto_matched=${result.autoMatched}&auto_matched_expenses=${result.autoMatchedExpenses}`,
         303,
       );
     } catch (error) {
@@ -397,11 +406,11 @@ export default define.page<typeof handler>(({ data, state, params }) => {
             role="status"
             class="mt-6 rounded-xl border border-[#b9ddc8] bg-[#eff9f2] px-4 py-3 text-sm text-[#21643e]"
           >
-            Synchronizace dokončena: načteno{" "}
-            {data.syncSummary.fetched}, nově uloženo {data.syncSummary.inserted}
+            Synchronizace dokončena. Načtené pohyby {data.syncSummary.fetched}
             {" "}
-            pohybů a automaticky spárováno {data.syncSummary.autoMatched}{" "}
-            plateb.
+            · Nově uložené {data.syncSummary.inserted} · Spárované faktury{" "}
+            {data.syncSummary.autoMatched} · Spárované náklady{" "}
+            {data.syncSummary.autoMatchedExpenses}
           </div>
         )}
         {data.matched && (
@@ -447,7 +456,7 @@ export default define.page<typeof handler>(({ data, state, params }) => {
 
         <section class="mt-8 grid gap-4 lg:grid-cols-2">
           {data.accounts.map(({ account, connection }) => (
-            <article class="rounded-2xl border border-[#dce2dc] bg-white p-5">
+            <article class="@container min-w-0 rounded-2xl border border-[#dce2dc] bg-white p-5">
               <div class="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <h2 class="font-semibold">{account.name}</h2>
@@ -478,7 +487,10 @@ export default define.page<typeof handler>(({ data, state, params }) => {
               )}
               {connection && connection.status !== "DISABLED"
                 ? (
-                  <form method="post" class="mt-5 grid gap-3 sm:grid-cols-2">
+                  <form
+                    method="post"
+                    class="mt-5 grid grid-cols-1 gap-3 @sm:grid-cols-2"
+                  >
                     <input
                       type="hidden"
                       name="csrf_token"
@@ -490,29 +502,29 @@ export default define.page<typeof handler>(({ data, state, params }) => {
                       name="bank_account_id"
                       value={account.id}
                     />
-                    <label class="text-sm">
+                    <label class="min-w-0 text-sm">
                       <span class="mb-1.5 block text-[#667169]">Od</span>
                       <input
                         type="date"
                         name="date_from"
                         value={data.syncDateFrom}
                         required
-                        class="w-full rounded-xl border border-[#cad2cb] px-3 py-2.5"
+                        class="block box-border min-h-11 w-full min-w-0 max-w-full appearance-none rounded-xl border border-[#cad2cb] px-3 py-2.5"
                       />
                     </label>
-                    <label class="text-sm">
+                    <label class="min-w-0 text-sm">
                       <span class="mb-1.5 block text-[#667169]">Do</span>
                       <input
                         type="date"
                         name="date_to"
                         value={data.syncDateTo}
                         required
-                        class="w-full rounded-xl border border-[#cad2cb] px-3 py-2.5"
+                        class="block box-border min-h-11 w-full min-w-0 max-w-full appearance-none rounded-xl border border-[#cad2cb] px-3 py-2.5"
                       />
                     </label>
                     <button
                       type="submit"
-                      class="rounded-xl bg-[#183e2a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23583b] sm:col-span-2"
+                      class="rounded-xl bg-[#183e2a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23583b] col-span-full"
                     >
                       Synchronizovat nyní
                     </button>
@@ -552,12 +564,12 @@ export default define.page<typeof handler>(({ data, state, params }) => {
           </div>
           <form
             method="get"
-            class="mt-5 grid gap-3 rounded-2xl border border-[#dce2dc] bg-white p-4 sm:grid-cols-2 xl:grid-cols-[1fr_170px_170px_170px_auto]"
+            class="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-[#dce2dc] bg-white p-4 sm:grid-cols-2 xl:grid-cols-[1fr_170px_170px_170px_auto]"
           >
             <select
               name="account"
               aria-label="Bankovní účet"
-              class="rounded-xl border border-[#cad2cb] bg-white px-3 py-2.5"
+              class="w-full min-w-0 rounded-xl border border-[#cad2cb] bg-white px-3 py-2.5"
             >
               <option value="">Všechny účty</option>
               {data.accounts.map(({ account }) => (
@@ -572,7 +584,7 @@ export default define.page<typeof handler>(({ data, state, params }) => {
             <select
               name="direction"
               aria-label="Směr transakce"
-              class="rounded-xl border border-[#cad2cb] bg-white px-3 py-2.5"
+              class="w-full min-w-0 rounded-xl border border-[#cad2cb] bg-white px-3 py-2.5"
             >
               <option value="ALL" selected={data.direction === "ALL"}>
                 Vše
@@ -589,14 +601,14 @@ export default define.page<typeof handler>(({ data, state, params }) => {
               name="from"
               value={data.dateFrom ?? ""}
               aria-label="Pohyby od"
-              class="rounded-xl border border-[#cad2cb] px-3 py-2.5"
+              class="block box-border min-h-11 w-full min-w-0 max-w-full appearance-none rounded-xl border border-[#cad2cb] px-3 py-2.5"
             />
             <input
               type="date"
               name="to"
               value={data.dateTo ?? ""}
               aria-label="Pohyby do"
-              class="rounded-xl border border-[#cad2cb] px-3 py-2.5"
+              class="block box-border min-h-11 w-full min-w-0 max-w-full appearance-none rounded-xl border border-[#cad2cb] px-3 py-2.5"
             />
             <button
               type="submit"
@@ -740,8 +752,12 @@ export default define.page<typeof handler>(({ data, state, params }) => {
                       {transactionExpensePayments.map((payment) => (
                         <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
                           <p>
-                            <span class="font-semibold">Ručně spárováno</span> s
-                            {" "}
+                            <span class="font-semibold">
+                              {payment.matchType === "AUTO"
+                                ? "Automaticky spárováno"
+                                : "Ručně spárováno"}
+                            </span>{" "}
+                            s{" "}
                             <a
                               href={`${root}/expenses/${payment.expenseId}`}
                               class="font-semibold text-[#277a4c] hover:underline"
@@ -787,7 +803,7 @@ export default define.page<typeof handler>(({ data, state, params }) => {
                     (suggestions.length > 0 || otherCandidates.length > 0) && (
                     <form
                       method="post"
-                      class="mt-3 grid gap-2 rounded-xl border border-[#dce2dc] bg-[#fafbfa] p-3 sm:grid-cols-[1fr_auto]"
+                      class="mt-3 grid gap-2 rounded-xl border border-[#dce2dc] bg-[#fafbfa] p-3 grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto]"
                     >
                       <input
                         type="hidden"
@@ -804,12 +820,12 @@ export default define.page<typeof handler>(({ data, state, params }) => {
                         name="bank_transaction_id"
                         value={transaction.id}
                       />
-                      <label>
+                      <label class="min-w-0">
                         <span class="sr-only">Faktura pro ruční párování</span>
                         <select
                           name="invoice_id"
                           required
-                          class="w-full rounded-lg border border-[#cad2cb] bg-white px-3 py-2 text-sm"
+                          class="w-full min-w-0 rounded-lg border border-[#cad2cb] bg-white px-3 py-2 text-sm"
                         >
                           <option value="">Vyberte fakturu…</option>
                           {suggestions.length > 0 && (
@@ -857,7 +873,7 @@ export default define.page<typeof handler>(({ data, state, params }) => {
                     (
                       <form
                         method="post"
-                        class="mt-3 grid gap-2 rounded-xl border border-[#dce2dc] bg-[#fafbfa] p-3 sm:grid-cols-[1fr_auto]"
+                        class="mt-3 grid gap-2 rounded-xl border border-[#dce2dc] bg-[#fafbfa] p-3 grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto]"
                       >
                         <input
                           type="hidden"
@@ -874,12 +890,12 @@ export default define.page<typeof handler>(({ data, state, params }) => {
                           name="bank_transaction_id"
                           value={transaction.id}
                         />
-                        <label>
+                        <label class="min-w-0">
                           <span class="sr-only">Náklad pro ruční párování</span>
                           <select
                             name="expense_id"
                             required
-                            class="w-full rounded-lg border border-[#cad2cb] bg-white px-3 py-2 text-sm"
+                            class="w-full min-w-0 rounded-lg border border-[#cad2cb] bg-white px-3 py-2 text-sm"
                           >
                             <option value="">Vyberte náklad…</option>
                             {expenseSuggestions.length > 0 && (

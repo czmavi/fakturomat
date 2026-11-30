@@ -71,7 +71,8 @@ if (import.meta.main) {
               transaction: [{
                 column22: { value: 12345 },
                 column0: { value: "2026-11-05+0100" },
-                column1: { value: 12.34 },
+                column1: { value: -121 },
+                column5: { value: 123 },
                 column14: { value: "CZK" },
               }],
             },
@@ -269,11 +270,12 @@ if (import.meta.main) {
       !connected.headers.get("location")?.endsWith("?saved=1")
     ) throw new Error(`Worker Fio connection failed: ${connected.status}`);
     await connected.body?.cancel();
-    const synced = await postBankForm("banking", {
+    const syncPeriod = {
       bank_account_id: bank,
       date_from: "2026-11-01",
       date_to: "2026-11-30",
-    });
+    };
+    const synced = await postBankForm("banking", syncPeriod);
     if (
       synced.status !== 303 ||
       !synced.headers.get("location")?.includes("synced=1&fetched=1&inserted=1")
@@ -282,7 +284,7 @@ if (import.meta.main) {
     const movement = await db.prepare(
       "SELECT amount FROM bank_transactions WHERE bank_account_id = ? AND provider_transaction_id = ?",
     ).bind(bank, "12345").first<{ amount: number }>();
-    if (movement?.amount !== 123400) {
+    if (movement?.amount !== -1210000) {
       throw new Error("Worker Fio transaction was not stored correctly");
     }
     const createdExpense = await mf.dispatchFetch(
@@ -323,6 +325,19 @@ if (import.meta.main) {
       );
     }
     await createdExpense.body?.cancel();
+    // The statement was imported before the expense existed.
+    for (const expected of [1, 0]) {
+      const repeated = await postBankForm("banking", syncPeriod);
+      const summary = new URL(
+        repeated.headers.get("location") ?? "",
+        "https://fakturomat.test",
+      ).searchParams;
+      if (
+        repeated.status !== 303 || summary.get("inserted") !== "0" ||
+        summary.get("auto_matched_expenses") !== String(expected)
+      ) throw new Error("Worker expense matching after repeated sync failed");
+      await repeated.body?.cancel();
+    }
     const expensePath =
       new URL(expenseLocation, "https://fakturomat.test").pathname;
     for (const path of [expensePath, `${expensePath}/edit`]) {

@@ -166,6 +166,7 @@ export interface ExpensePayment {
   expenseDocumentNumber: string | null;
   bankTransactionId: string;
   amount: string;
+  matchType: "AUTO" | "MANUAL";
   createdBy: string | null;
   createdAt: Date;
 }
@@ -174,6 +175,7 @@ export interface PaymentExpenseCandidate {
   id: string;
   supplierName: string;
   supplierInvoiceNumber: string | null;
+  variableSymbol: string | null;
   description: string;
   currency: string;
   totalAmount: string;
