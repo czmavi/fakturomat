@@ -135,7 +135,9 @@ export class FioBankProvider implements BankProvider {
     }/${input.dateFrom}/${input.dateTo}/transactions.json`;
     let response: Response;
     try {
-      response = await this.fetcher(url, {
+      // Workers rejects native fetch when called with the provider as its receiver.
+      const fetcher = this.fetcher;
+      response = await fetcher(url, {
         method: "GET",
         headers: { Accept: "application/json" },
         signal: AbortSignal.timeout(this.timeoutMs),
