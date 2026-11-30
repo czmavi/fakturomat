@@ -21,7 +21,6 @@ export async function createPreviewInvoiceViewModel(): Promise<
     amount: "18500.00",
     currency: "CZK",
     variableSymbol: "20260001",
-    dueDate: "2026-09-22",
     message: "FAKTURA 2026-0001",
   };
   const qrSvg = await generateQrPaymentSvg(qrInput);

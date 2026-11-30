@@ -26,6 +26,7 @@ import { D1InvoicePaymentRepository } from "@/repositories/invoice_payment_repos
 import {
   BankSyncError,
   createBankSyncService,
+  defaultBankSyncPeriod,
 } from "@/services/banking/bank_sync_service.ts";
 import {
   ExpensePaymentService,
@@ -79,26 +80,6 @@ function validDate(value: string | null): value is string {
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.valueOf()) &&
     date.toISOString().slice(0, 10) === value;
-}
-
-function pragueToday(): string {
-  return new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/Prague",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
-
-function shiftDate(value: string, days: number): string {
-  const date = new Date(`${value}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
-function syncDefaults(): { dateFrom: string; dateTo: string } {
-  const dateTo = pragueToday();
-  return { dateFrom: shiftDate(dateTo, -29), dateTo };
 }
 
 async function loadPageData(input: {
@@ -170,7 +151,7 @@ async function loadPageData(input: {
         input.userId,
       ),
     ]);
-  const defaults = syncDefaults();
+  const defaults = defaultBankSyncPeriod();
   const fetched = Number(input.url.searchParams.get("fetched"));
   const inserted = Number(input.url.searchParams.get("inserted"));
   const autoMatched = Number(input.url.searchParams.get("auto_matched"));
@@ -397,8 +378,9 @@ export default define.page<typeof handler>(({ data, state, params }) => {
         </p>
         <h1 class="mt-2 text-3xl font-semibold tracking-tight">Banka</h1>
         <p class="mt-2 max-w-2xl text-sm leading-6 text-[#667169]">
-          Pohyby se načítají pouze na vyžádání. Aplikace nemá žádnou cestu pro
-          vytváření platebních příkazů.
+          U aktivních účtů se zapnutým Fio připojením se pohyby za posledních 30
+          dní načítají denně v 10:00 pražského času. Zvolené období můžete
+          synchronizovat i ručně.
         </p>
 
         {data.syncSummary && (

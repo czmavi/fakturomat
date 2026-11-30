@@ -53,22 +53,30 @@ if (import.meta.main) {
   }
   const canary = "synthetic-collector-secret-not-for-client";
   const fioToken = "synthetic-fio-worker-test";
+  let fioRequests = 0;
   const exported: number[] = [];
   const exceptionExport = Promise.withResolvers<void>();
   let invalidExport = false;
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules,
+    unsafeTriggerHandlers: true,
     outboundService: async (request: Request) => {
-      if (
-        request.method === "GET" &&
-        request.url ===
-          `https://fioapi.fio.cz/v1/rest/periods/${fioToken}/2026-11-01/2026-11-30/transactions.json`
-      ) {
+      const url = new URL(request.url);
+      if (url.origin === "https://fioapi.fio.cz") {
+        fioRequests++;
+        const prefix = `/v1/rest/periods/${fioToken}/`;
+        const summer =
+          url.pathname === prefix + "2026-02-28/2026-03-29/transactions.json";
+        if (
+          request.method !== "GET" ||
+          (!summer &&
+            url.pathname !== prefix + "2026-11-01/2026-11-30/transactions.json")
+        ) return new Response(null, { status: 400 });
         return Response.json({
           accountStatement: {
             info: { accountId: "123456789", bankId: "2010", currency: "CZK" },
             transactionList: {
-              transaction: [{
+              transaction: summer ? [] : [{
                 column22: { value: 12345 },
                 column0: { value: "2026-11-05+0100" },
                 column1: { value: -121 },
@@ -261,6 +269,32 @@ if (import.meta.main) {
         body: new URLSearchParams({ csrf_token: token, ...fields }),
         redirect: "manual",
       });
+    const { triggers } = JSON.parse(
+      await Deno.readTextFile("_fresh/server/wrangler.json"),
+    );
+    if (triggers?.crons?.join() !== "0 8,9 * * *") {
+      throw new Error(
+        "Production Worker build is missing the daily bank schedule",
+      );
+    }
+    const checkScheduled = async (utc: string, expectedRequests: number) => {
+      const before = fioRequests;
+      const params = new URLSearchParams({
+        cron: triggers.crons[0],
+        time: String(Date.parse(utc)),
+      });
+      const result = await mf.dispatchFetch(
+        `https://fakturomat.test/cdn-cgi/local/scheduled?${params}`,
+      );
+      if (
+        (await result.text()) !== "ok" ||
+        fioRequests - before !== expectedRequests
+      ) {
+        throw new Error(`Unexpected scheduled bank sync result at ${utc}`);
+      }
+    };
+    const winterRun = "2026-11-30T09:00:00Z";
+    await checkScheduled(winterRun, 0); // Account without a token.
     const connected = await postBankForm(
       `settings/bank-accounts/${bank}/connection`,
       { token: fioToken, enabled: "on" },
@@ -270,6 +304,21 @@ if (import.meta.main) {
       !connected.headers.get("location")?.endsWith("?saved=1")
     ) throw new Error(`Worker Fio connection failed: ${connected.status}`);
     await connected.body?.cancel();
+    await db.prepare(
+      "UPDATE bank_connections SET status = 'DISABLED' WHERE bank_account_id = ?",
+    ).bind(bank).run();
+    await checkScheduled(winterRun, 0);
+    await db.prepare(
+      "UPDATE bank_connections SET status = 'CONFIGURED' WHERE bank_account_id = ?",
+    ).bind(bank).run();
+    await db.prepare("UPDATE bank_accounts SET is_active = 0 WHERE id = ?")
+      .bind(bank).run();
+    await checkScheduled(winterRun, 0);
+    await db.prepare("UPDATE bank_accounts SET is_active = 1 WHERE id = ?")
+      .bind(bank).run();
+    await checkScheduled("2026-03-29T08:00:00Z", 1); // First day of summer time.
+    await checkScheduled("2026-03-29T09:00:00Z", 0);
+    await checkScheduled("2026-11-30T08:00:00Z", 0);
     const syncPeriod = {
       bank_account_id: bank,
       date_from: "2026-11-01",
@@ -281,6 +330,7 @@ if (import.meta.main) {
       !synced.headers.get("location")?.includes("synced=1&fetched=1&inserted=1")
     ) throw new Error(`Worker Fio transaction import failed: ${synced.status}`);
     await synced.body?.cancel();
+    await checkScheduled(winterRun, 1);
     const movement = await db.prepare(
       "SELECT amount FROM bank_transactions WHERE bank_account_id = ? AND provider_transaction_id = ?",
     ).bind(bank, "12345").first<{ amount: number }>();

@@ -32,6 +32,19 @@ import { InvoicePaymentService } from "@/services/banking/invoice_payment_servic
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_SYNC_DAYS = 90;
+export const BANK_TIME_ZONE = "Europe/Prague";
+
+export function defaultBankSyncPeriod(now = new Date()) {
+  const dateTo = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: BANK_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  const from = new Date(`${dateTo}T00:00:00Z`);
+  from.setUTCDate(from.getUTCDate() - 29);
+  return { dateFrom: from.toISOString().slice(0, 10), dateTo };
+}
 
 export class BankSyncError extends Error {
   constructor(

@@ -12,7 +12,6 @@ export interface QrPaymentInput {
   amount: string;
   currency: string;
   variableSymbol: string | null;
-  dueDate: string;
   message: string;
 }
 
@@ -109,12 +108,6 @@ export function createSpaydPayload(input: QrPaymentInput): string {
   if (!/^[A-Z]{3}$/.test(currency)) {
     throw new QrPaymentValidationError("Měna QR Platby nemá platný formát.");
   }
-  if (!isIsoDate(input.dueDate)) {
-    throw new QrPaymentValidationError(
-      "Datum splatnosti QR Platby není platné.",
-    );
-  }
-  const dueDate = input.dueDate.replaceAll("-", "");
   const variableSymbol = input.variableSymbol?.trim() || null;
   if (variableSymbol && !/^[0-9]{1,10}$/.test(variableSymbol)) {
     throw new QrPaymentValidationError(
@@ -131,19 +124,11 @@ export function createSpaydPayload(input: QrPaymentInput): string {
     ["ACC", account],
     ["AM", amount],
     ["CC", currency],
-    ["DT", dueDate],
   ];
   if (message) fields.push(["MSG", message]);
   if (variableSymbol) fields.push(["X-VS", variableSymbol]);
   fields.sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0);
   return `SPD*1.0*${fields.map(([key, value]) => `${key}:${value}`).join("*")}`;
-}
-
-function isIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.valueOf()) &&
-    date.toISOString().slice(0, 10) === value;
 }
 
 export function generateQrPaymentSvg(input: QrPaymentInput): string {

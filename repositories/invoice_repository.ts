@@ -574,7 +574,6 @@ export class D1InvoiceRepository implements InvoiceRepository {
           amount: draft.total,
           currency: draft.currency,
           variableSymbol: draft.variable_symbol ?? "1",
-          dueDate: dateString(draft.due_date),
           message: "FAKTURA",
         });
       } catch (error) {

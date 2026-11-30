@@ -28,7 +28,6 @@ const payment = {
   amount: "18500",
   currency: "czk",
   variableSymbol: "20260001",
-  dueDate: "2026-09-22",
   message: "Faktura 2026-0001",
 };
 
@@ -53,10 +52,10 @@ Deno.test("QR payment derives a valid Czech IBAN", () => {
   );
 });
 
-Deno.test("QR payment creates a canonical ordered SPAYD payload", () => {
+Deno.test("QR payment creates a canonical SPAYD payload without a payment date", () => {
   assert(
     createSpaydPayload(payment) ===
-      "SPD*1.0*ACC:CZ6320100000002900000001+FIOBCZPPXXX*AM:18500.00*CC:CZK*DT:20260922*MSG:FAKTURA 2026-0001*X-VS:20260001",
+      "SPD*1.0*ACC:CZ6320100000002900000001+FIOBCZPPXXX*AM:18500.00*CC:CZK*MSG:FAKTURA 2026-0001*X-VS:20260001",
     "SPAYD payload is not canonical",
   );
   assert(
@@ -69,9 +68,6 @@ Deno.test("QR payment creates a canonical ordered SPAYD payload", () => {
 Deno.test("QR payment rejects invalid payment details", () => {
   assertQrValidationError(() =>
     createSpaydPayload({ ...payment, amount: "10000000.00" })
-  );
-  assertQrValidationError(() =>
-    createSpaydPayload({ ...payment, dueDate: "2026-02-30" })
   );
   assertQrValidationError(() =>
     createSpaydPayload({ ...payment, variableSymbol: "2026-1" })

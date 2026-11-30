@@ -18,17 +18,17 @@ počet evidenčních řádků DPH s ručně zadanou desetinnou sazbou, základem
 částkou daně. K nákladu lze nahrát, zobrazit, stáhnout a odstranit PDF, JPEG
 nebo PNG přílohy. K bankovnímu účtu lze bezpečně uložit read-only Fio API token;
 aplikace má obecné provider rozhraní a klienta pro načtení pohybů z Fio API.
-Bankovní sekce podporuje ruční synchronizaci zvoleného období, idempotentní
-uložení transakcí, aktuální známý zůstatek a filtrování pohybů. Příchozí platby
-se při jednoznačné shodě automaticky párují s fakturami; nejednoznačné případy
-lze přiřadit ručně nebo již vytvořené párování zrušit. Odchozí pohyby lze ručně
-alokovat na náklady; aplikace hlídá měnu a nepřekročí zbývající částku pohybu
-ani dokladu. Organizační dashboard zobrazuje zůstatky připojených účtů, vydané a
-neuhrazené faktury, faktury po splatnosti, příjmy, evidované náklady, cashflow a
-nespárované bankovní pohyby. Přehled lze filtrovat na tento či minulý měsíc,
-aktuální rok nebo vlastní období. Bezpečnostní audit navíc zpevnil HTTP hlavičky
-a privátní caching, sandbox šablon, limity požadavků a databázovou integritu
-historických i párovacích dat.
+Bankovní sekce podporuje denní synchronizaci i ruční načtení zvoleného období,
+idempotentní uložení transakcí, aktuální známý zůstatek a filtrování pohybů.
+Příchozí platby se při jednoznačné shodě automaticky párují s fakturami;
+nejednoznačné případy lze přiřadit ručně nebo již vytvořené párování zrušit.
+Odchozí pohyby lze ručně alokovat na náklady; aplikace hlídá měnu a nepřekročí
+zbývající částku pohybu ani dokladu. Organizační dashboard zobrazuje zůstatky
+připojených účtů, vydané a neuhrazené faktury, faktury po splatnosti, příjmy,
+evidované náklady, cashflow a nespárované bankovní pohyby. Přehled lze filtrovat
+na tento či minulý měsíc, aktuální rok nebo vlastní období. Bezpečnostní audit
+navíc zpevnil HTTP hlavičky a privátní caching, sandbox šablon, limity požadavků
+a databázovou integritu historických i párovacích dat.
 
 ## Lokální spuštění
 
@@ -131,8 +131,8 @@ položek vystavené faktury.
 
 QR Platba vzniká lokálně bez externího API. Pro český účet bez zadaného IBANu
 aplikace IBAN bezpečně odvodí, sestaví kanonický SPAYD payload s částkou, měnou,
-variabilním symbolem, splatností a zprávou a vykreslí jej jako SVG pro chráněný
-endpoint a jako ostrou vektorovou matici přímo v PDF.
+variabilním symbolem a zprávou a vykreslí jej jako SVG pro chráněný endpoint a
+jako ostrou vektorovou matici přímo v PDF.
 
 Při vystavení se v krátké transakci rezervuje číslo a připraví snapshot faktury
 včetně konkrétní verze šablony. `pdf-lib` vytvoří PDF přímo v procesu, bez
@@ -181,7 +181,9 @@ veřejného modelu ani do HTML; prázdné pole při úpravě zachová existujíc
 Fio provider používá výhradně read-only endpoint pro pohyby za období. Připojení
 lze zapnout, vypnout nebo úplně odstranit.
 
-Ruční synchronizace nejprve načte výpis mimo databázovou transakci. Teprve po
+Denně v 10:00 pražského času Worker synchronizuje posledních 30 kalendářních dní
+u aktivních účtů se zapnutým připojením a uloženým Fio tokenem. Při automatické
+i ruční synchronizaci nejprve načte výpis mimo databázovou transakci. Teprve po
 ověření, že měna a dostupná identita účtu odpovídají nakonfigurovanému účtu,
 uloží celý výsledek atomicky. Unikátní kombinace provideru, účtu a ID pohybu
 zajišťuje idempotenci opakovaného importu. Částky jsou `numeric(19,4)`, původní

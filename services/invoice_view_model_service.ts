@@ -55,7 +55,6 @@ export async function createInvoiceViewModel(
     amount: invoice.total,
     currency: invoice.currency,
     variableSymbol: invoice.variableSymbol,
-    dueDate: invoice.dueDate,
     message: `FAKTURA ${invoice.number}`,
   };
   const qrSvg = await generateQrPaymentSvg(qrInput);

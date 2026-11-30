@@ -96,6 +96,26 @@ const SCOPED_JOINS = `
 export class D1BankConnectionRepository implements BankConnectionRepository {
   constructor(private readonly sql: Sql = getDb()) {}
 
+  async listForDailySync() {
+    // Use one active membership per account for the same scoped import as the bank page.
+    return await this.sql<
+      { organizationId: string; bankAccountId: string; userId: string }[]
+    >`
+      SELECT c.organization_id AS organizationId, c.bank_account_id AS bankAccountId,
+        member.id AS userId
+      FROM bank_connections c
+      JOIN bank_accounts a ON a.id = c.bank_account_id AND a.organization_id = c.organization_id
+      JOIN users member ON member.id = (
+        SELECT m.user_id FROM organization_memberships m JOIN users u ON u.id = m.user_id
+        WHERE m.organization_id = c.organization_id AND u.is_active = 1
+        ORDER BY (m.role = 'OWNER') DESC, m.user_id LIMIT 1
+      )
+      WHERE a.is_active = 1 AND c.provider = 'FIO' AND c.status <> 'DISABLED'
+        AND length(trim(c.encrypted_credentials)) > 0
+      ORDER BY c.organization_id, c.bank_account_id
+    `;
+  }
+
   async bankAccountExistsForUser(
     organizationId: string,
     bankAccountId: string,
