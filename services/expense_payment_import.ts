@@ -33,7 +33,7 @@ export function prepareImportedPayment(
       (character) =>
         `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
     );
-  const original = ` Původní výstup AI: účet ${
+  const original = ` Načtené hodnoty: účet ${
     visible(input.accountNumber)
   }, IBAN ${visible(input.iban)}.`;
   const local = input.accountNumber.trim()
@@ -46,7 +46,7 @@ export function prepareImportedPayment(
     return {
       ...local,
       warnings: [
-        "IBAN načtený AI nebyl platný. Byl vypočten z českého čísla účtu s platným kontrolním součtem. Před platbou porovnejte účet s fakturou." +
+        "IBAN z dokladu nebyl platný. Byl vypočten z českého čísla účtu s platným kontrolním součtem. Před platbou porovnejte účet s fakturou." +
         original,
       ],
     };
@@ -55,7 +55,7 @@ export function prepareImportedPayment(
     return {
       ...international,
       warnings: [
-        "Číslo účtu načtené AI nebylo platné. Platební údaje byly převzaty z platného IBANu. Před platbou je porovnejte s fakturou." +
+        "Číslo účtu z dokladu nebylo platné. Platební údaje byly převzaty z platného IBANu. Před platbou je porovnejte s fakturou." +
         original,
       ],
     };
@@ -65,8 +65,8 @@ export function prepareImportedPayment(
     iban: "",
     warnings: [
       (local && international
-        ? "Číslo účtu a IBAN načtené AI označují různé účty. Obě pole zůstala prázdná; doplňte je podle dokladu."
-        : "Platební účet načtený AI není platný. Pole účtu a IBANu zůstala prázdná; doplňte je podle dokladu.") +
+        ? "Číslo účtu a IBAN z dokladu označují různé účty. Obě pole zůstala prázdná; doplňte je podle dokladu."
+        : "Platební účet z dokladu není platný. Pole účtu a IBANu zůstala prázdná; doplňte je podle dokladu.") +
       original,
     ],
   };

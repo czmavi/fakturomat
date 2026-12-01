@@ -1,4 +1,5 @@
 import { fontBytes } from "./font_bytes.ts";
+import { attachInvoiceIsdoc } from "./isdoc_attachment.ts";
 import fontkit from "@pdf-lib/fontkit";
 import {
   PageSizes,
@@ -15,6 +16,7 @@ export interface PdfRenderer {
   render(
     viewModel: InvoiceViewModel,
     templateVersion: InvoiceTemplateVersion,
+    isdoc?: Uint8Array,
   ): Promise<Uint8Array>;
 }
 
@@ -623,6 +625,7 @@ export class PdfLibRenderer implements PdfRenderer {
   async render(
     model: InvoiceViewModel,
     templateVersion: InvoiceTemplateVersion,
+    isdoc?: Uint8Array,
   ): Promise<Uint8Array> {
     try {
       const document = await PDFDocument.create();
@@ -699,6 +702,7 @@ export class PdfLibRenderer implements PdfRenderer {
       y = drawPayment(page, y, model, fonts, theme);
       drawNote(page, y, model, fonts, theme);
       drawFooters(document.getPages(), model, fonts);
+      if (isdoc) await attachInvoiceIsdoc(document, isdoc);
       return await document.save({ useObjectStreams: true });
     } catch (error) {
       if (error instanceof PdfRenderingError) throw error;

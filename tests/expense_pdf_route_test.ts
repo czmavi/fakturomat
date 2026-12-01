@@ -1,3 +1,4 @@
+import { invoicePdfFile } from "./invoice_pdf_test_helper.ts";
 import { App } from "fresh";
 import type { State } from "@/utils.ts";
 import { withRuntime } from "@/config/runtime.ts";
@@ -43,10 +44,7 @@ Deno.test("PDF extraction reads Cloudflare bindings and returns a useful JSON er
       app.post("/o/:organizationId/expenses/extract", handler.POST);
       const form = new FormData();
       form.set("csrf_token", "test-csrf");
-      form.set(
-        "pdf",
-        new File(["%PDF-1.7\n"], "invoice.pdf", { type: "application/pdf" }),
-      );
+      form.set("pdf", await invoicePdfFile());
       const response = await app.handler()(
         new Request(
           `https://fakturomat.test/o/${organizationId}/expenses/extract`,
@@ -129,7 +127,9 @@ Deno.test("Existing expense AI reads only its authorized attachment, proposes de
         vatLines: [],
       });
       assert(expense !== null);
-      const bytes = new TextEncoder().encode("%PDF-1.7\nstored invoice");
+      const bytes = new Uint8Array(
+        await (await invoicePdfFile()).arrayBuffer(),
+      );
       const attachmentId = crypto.randomUUID();
       const key = `organizations/${organizationId}/expenses/${
         expense!.id

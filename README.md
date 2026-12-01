@@ -57,8 +57,8 @@ ověřený SQL import ze zdroje v `SOURCE_DATABASE_URL`. Export vyžaduje stav b
 souborů a zapisuje pouze do nového lokálního souboru, nikoli do zdrojové DB.
 
 Pro nový Worker nastavte bindingy `DB`, `DOCUMENTS`, `FILES`, veřejný origin
-`BETTER_AUTH_URL`, `APP_ENV=production` a secrets uvedené výše. Import
-nákladových PDF navíc používá `OPENAI_API_KEY` a případně
+`BETTER_AUTH_URL`, `APP_ENV=production` a secrets uvedené výše. Import obrázků a
+nákladových PDF bez ISDOC navíc používá `OPENAI_API_KEY` a případně
 `OPENAI_EXPENSE_MODEL`.
 
 ```sh
@@ -137,12 +137,13 @@ jako ostrou vektorovou matici přímo v PDF.
 Při vystavení se v krátké transakci rezervuje číslo a připraví snapshot faktury
 včetně konkrétní verze šablony. `pdf-lib` vytvoří PDF přímo v procesu, bez
 Chromia nebo HTML rendereru. Českou diakritiku zajišťuje vložený DejaVu Sans a
-QR matice je součástí dokumentu. `DocumentStorage` uloží PDF mimo DB transakci
-pod klíčem `invoices/{organizationId}/{invoiceId}/{documentId}.pdf`. Až po
-uploadu další transakce vloží metadata a označí fakturu jako vystavenou; předtím
-znovu ověří membership a nezměněný koncept. Selhání ponechá fakturu konceptem.
-Rezervované číslo se nevrací, takže neúspěšné pokusy mohou zanechat mezery v
-řadě.
+QR matice je součástí dokumentu. Při vystavení i přegenerování se do PDF vloží
+faktura ve formátu ISDOC 6.0.2 jako příloha `invoice.isdoc`. `DocumentStorage`
+uloží PDF mimo DB transakci pod klíčem
+`invoices/{organizationId}/{invoiceId}/{documentId}.pdf`. Až po uploadu další
+transakce vloží metadata a označí fakturu jako vystavenou; předtím znovu ověří
+membership a nezměněný koncept. Selhání ponechá fakturu konceptem. Rezervované
+číslo se nevrací, takže neúspěšné pokusy mohou zanechat mezery v řadě.
 
 `invoice_documents` obsahuje provider, klíč, SHA-256, velikost a volitelné ETag;
 nikdy signed URL ani credentials. Triggery chrání neměnnost dokumentu. Pokud
@@ -296,10 +297,12 @@ Přenos do současné D1/R2 architektury popisuje `CLOUDFLARE_MIGRATION.md`.
 ## Náklady z PDF faktur
 
 Na stránce **Náklady → Přidat náklad** vyberte PDF (nejvýše 20 MB) a použijte
-**Načíst a ověřit fakturu**. Server odešle PDF do OpenAI Responses API se
-strukturovaným výstupem, předvyplní dodavatele, číslo dokladu, data, popis,
-měnu, celkovou částku a rozpis DPH. Před uložením údaje zkontrolujte a případně
-upravte. Původní PDF se uloží jako příloha společně s nákladem.
+**Načíst a ověřit fakturu**. Pokud PDF obsahuje přílohu ISDOC, server z ní načte
+dodavatele, odběratele, číslo dokladu, data, položky, měnu, částky, DPH a
+platební údaje. Funguje to i při doplnění z uložené přílohy a bez klíče OpenAI.
+PDF bez ISDOC a obrázky zpracuje OpenAI. Chybný nebo nejednoznačný ISDOC
+vyžaduje kontrolu dokladu. Před uložením údaje zkontrolujte a případně upravte.
+Původní PDF se uloží jako příloha společně s nákladem.
 
 Na serveru nastavte `OPENAI_API_KEY`; volitelný `OPENAI_EXPENSE_MODEL` má
 výchozí hodnotu `gpt-4.1-mini`. Klíč se neposílá do prohlížeče. Integrace

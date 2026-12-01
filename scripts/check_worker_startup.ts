@@ -398,7 +398,7 @@ if (import.meta.main) {
       const body = await rendered.text();
       if (
         rendered.status !== 200 || !body.includes("Service item") ||
-        !body.includes("000123") || !body.includes("Doplnit s AI")
+        !body.includes("000123") || !body.includes("Doplnit z přílohy")
       ) {
         throw new Error(
           `Worker expense details render failed: ${rendered.status}`,
@@ -433,11 +433,56 @@ if (import.meta.main) {
       `https://fakturomat.test/o/${org}/invoices/${invoice}/document.pdf`,
       { headers: { cookie: requestCookie } },
     );
+    const pdfBytes = await pdf.arrayBuffer();
     if (
       pdf.status !== 200 ||
       pdf.headers.get("content-type") !== "application/pdf" ||
-      (await pdf.arrayBuffer()).byteLength < 1000
+      pdfBytes.byteLength < 1000
     ) throw new Error("Worker PDF download failed");
+    const buyer = crypto.randomUUID();
+    await db.batch([
+      db.prepare(
+        "INSERT INTO organizations(id,type,official_name,display_name) VALUES (?,'SRO','Český odběratel','Odběratel')",
+      ).bind(buyer),
+      db.prepare(
+        "INSERT INTO organization_memberships(organization_id,user_id,role) VALUES (?,?,'OWNER')",
+      ).bind(buyer, id),
+    ]);
+    const upload = new FormData();
+    upload.set("csrf_token", token);
+    upload.set(
+      "pdf",
+      new File([pdfBytes], "faktura.pdf", { type: "application/pdf" }),
+    );
+    const multipart = new Response(upload);
+    const extracted = await mf.dispatchFetch(
+      `https://fakturomat.test/o/${buyer}/expenses/extract`,
+      {
+        method: "POST",
+        headers: {
+          cookie: requestCookie,
+          origin: "https://fakturomat.test",
+          "content-type": multipart.headers.get("content-type")!,
+        },
+        body: await multipart.arrayBuffer(),
+      },
+    );
+    const imported = await extracted.json() as {
+      source?: string;
+      proof?: string;
+      values?: { totalAmount: string };
+      error?: string;
+    };
+    if (
+      !extracted.ok || imported.source !== "isdoc" || !imported.proof ||
+      imported.values?.totalAmount !== "0.20"
+    ) {
+      throw new Error(
+        `Worker ISDOC import failed: ${extracted.status} ${
+          imported.error ?? ""
+        }`,
+      );
+    }
     const denied = await mf.dispatchFetch(
       `https://fakturomat.test/o/${org}/invoices/${invoice}/document.pdf`,
       { redirect: "manual" },

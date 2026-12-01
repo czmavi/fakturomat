@@ -7,6 +7,8 @@ import {
 import { normalizeVatRate } from "@/domain/expenses/vat.ts";
 import type { ExpenseFormInput } from "@/domain/expenses/types.ts";
 
+export class ExpensePdfError extends Error {}
+
 export function importReader(warnings: string[]) {
   return (
     raw: unknown,

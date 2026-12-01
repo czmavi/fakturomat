@@ -7,6 +7,7 @@ import type {
 import type { Invoice } from "@/domain/invoices/types.ts";
 import type { InvoiceTemplateVersion } from "@/domain/invoices/template_types.ts";
 import { createInvoiceViewModel } from "@/services/invoice_view_model_service.ts";
+import { createInvoiceIsdoc } from "@/services/invoice_isdoc.ts";
 import type { PdfRenderer } from "@/services/pdf/pdf_lib_renderer.ts";
 import type {
   DocumentStorage,
@@ -32,7 +33,8 @@ export class InvoiceDocumentService implements InvoiceDocumentPreparer {
   ): Promise<PreparedInvoiceDocument> {
     try {
       const viewModel = await createInvoiceViewModel(invoice);
-      const pdf = await this.renderer.render(viewModel, templateVersion);
+      const isdoc = createInvoiceIsdoc(invoice, viewModel.payment.iban);
+      const pdf = await this.renderer.render(viewModel, templateVersion, isdoc);
       if (pdf.length === 0 || pdf.length > MAX_INVOICE_PDF_SIZE) {
         throw new Error("PDF has an invalid size");
       }

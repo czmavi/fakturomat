@@ -166,7 +166,7 @@ export default define.page<typeof handler>(({ data, params, state }) => {
               href={`${root}/${expense.id}/edit?ai=1`}
               class="rounded-xl bg-[#183e2a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23583b]"
             >
-              Doplnit s AI
+              Doplnit z přílohy
             </a>
             <a
               href={`${root}/${expense.id}/edit`}
@@ -275,7 +275,7 @@ export default define.page<typeof handler>(({ data, params, state }) => {
               : (
                 <p class="mt-2 text-sm text-[#667169]">
                   Položky zatím nejsou vyplněné. Můžete je doplnit ručně nebo z
-                  souboru pomocí AI.
+                  přílohy.
                 </p>
               )}
           </section>

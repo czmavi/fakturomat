@@ -24,6 +24,8 @@ import {
   getInvoiceDocumentDownloadTarget,
   InvoiceDocumentService,
 } from "@/services/invoice_document_service.ts";
+import { readEmbeddedIsdoc } from "@/services/pdf/isdoc_attachment.ts";
+import { ExpensePdfService } from "@/services/expense_pdf_service.ts";
 import { PdfLibRenderer } from "@/services/pdf/pdf_lib_renderer.ts";
 import {
   R2DocumentStorage,
@@ -204,9 +206,9 @@ Deno.test("D1/R2 lifecycle, exact amounts, authentication, immutable documents, 
         currency: "CZK",
         note: "Příliš žluťoučký kůň",
         items: [{
-          description: "Služba",
+          description: "Služba & péče <web>",
           quantity: "2",
-          unit: "ks",
+          unit: 'ks "A"',
           unitPrice: "0.10",
         }],
       };
@@ -234,6 +236,35 @@ Deno.test("D1/R2 lifecycle, exact amounts, authentication, immutable documents, 
         "faktura.pdf",
       );
       assert(download.kind === "local" && download.data.length > 1000);
+      const xml = await readEmbeddedIsdoc(download.data);
+      assert(xml?.includes(`<UUID>${draft.id}</UUID>`));
+      const imported = await new ExpensePdfService({ apiKey: "", model: "" })
+        .extract(
+          new File([download.data.slice().buffer], "vystavena.pdf", {
+            type: "application/pdf",
+          }),
+          { ico: null, dic: null, officialName: contact.name },
+        );
+      assert(
+        imported.source === "isdoc" &&
+          imported.recipientVerification === "name",
+      );
+      assert(
+        imported.itemTotalCheck.status === "match" &&
+          imported.values.totalAmount === "0.20",
+      );
+      assert(
+        imported.values.details?.items[0].description ===
+          draftInput.items[0].description,
+      );
+      assert(
+        imported.values.details?.items[0].unit === draftInput.items[0].unit,
+      );
+      assert(
+        imported.values.dueDate === draftInput.dueDate &&
+          imported.values.details?.variableSymbol === draftInput.variableSymbol,
+      );
+
       await rejects(() =>
         storage.put({
           key: doc.storageKey,
@@ -318,9 +349,14 @@ Deno.test("D1/R2 lifecycle, exact amounts, authentication, immutable documents, 
         (await getInvoiceDocumentDownloadTarget(storage, doc, "original.pdf"))
           .kind === "local",
       );
+      const regenerated = await getInvoiceDocumentDownloadTarget(
+        storage,
+        latest,
+        "latest.pdf",
+      );
       assert(
-        (await getInvoiceDocumentDownloadTarget(storage, latest, "latest.pdf"))
-          .kind === "local",
+        regenerated.kind === "local" &&
+          await readEmbeddedIsdoc(regenerated.data) === xml,
       );
       await rejects(() =>
         sql`UPDATE invoice_document_revisions SET sha256 = ${

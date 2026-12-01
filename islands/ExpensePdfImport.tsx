@@ -49,6 +49,7 @@ export default function ExpensePdfImport(
   const [proof, setProof] = useState("");
   const [version, setVersion] = useState(0);
   const [recipient, setRecipient] = useState("");
+  const [source, setSource] = useState<"isdoc" | "openai">();
   const [verifiedByName, setVerifiedByName] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   async function selectFile(file: File | null) {
@@ -156,6 +157,7 @@ export default function ExpensePdfImport(
       }
       setVersion((value) => value + 1);
       setProof(result.proof);
+      setSource(result.source);
       setVerifiedByName(result.recipientVerification === "name");
       setRecipient(
         result.recipient.name || result.recipient.ico || result.recipient.dic,
@@ -175,11 +177,11 @@ export default function ExpensePdfImport(
     <>
       <section class="mt-6 rounded-xl border border-[#cad2cb] bg-[#f7f9f7] p-4">
         <h2 class="font-semibold">
-          {props.expenseId ? "Doplnit s AI" : "Načíst náklad ze souboru"}
+          {props.expenseId ? "Doplnit z přílohy" : "Načíst náklad ze souboru"}
         </h2>
         <p class="mt-2 text-sm text-[#667169]">
-          Doklad odešleme do OpenAI a ověříme odběratele vůči vybrané firmě.
-          Údaje před uložením zkontrolujte.
+          Pokud PDF obsahuje ISDOC, načteme údaje přímo z něj. PDF bez ISDOC a
+          obrázky zpracuje OpenAI. Ověříme odběratele vůči vybrané firmě.
         </p>
         {props.expenseId
           ? (
@@ -295,7 +297,7 @@ export default function ExpensePdfImport(
           {busy
             ? "Zpracovávám doklad…"
             : props.expenseId
-            ? "Doplnit s AI"
+            ? "Doplnit z přílohy"
             : "Načíst a ověřit fakturu"}
         </button>
         {preparing && (
@@ -325,6 +327,9 @@ export default function ExpensePdfImport(
         )}
         {recipient && (
           <p role="status" class="mt-3 text-sm text-[#277a4c]">
+            {source === "isdoc"
+              ? "Údaje načteny z ISDOC. "
+              : "Údaje načteny pomocí OpenAI. "}
             {verifiedByName
               ? "Odběratel se shoduje podle názvu"
               : "Odběratel ověřen podle IČO/DIČ"}: {recipient}.

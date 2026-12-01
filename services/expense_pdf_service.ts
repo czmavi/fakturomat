@@ -1,4 +1,6 @@
 import { readInvoiceFile } from "@/domain/expenses/files.ts";
+import { readIsdocExpense } from "@/services/expense_isdoc.ts";
+import { readEmbeddedIsdoc } from "@/services/pdf/isdoc_attachment.ts";
 import { prepareImportedPayment } from "@/services/expense_payment_import.ts";
 import type { ContactFormInput } from "@/domain/contacts/types.ts";
 import { emptyExpenseDetails } from "@/domain/expenses/details.ts";
@@ -6,6 +8,7 @@ import type { ExpenseFormInput } from "@/domain/expenses/types.ts";
 import type { OrganizationSettings } from "@/domain/organizations/settings.ts";
 import {
   checkImportedItemTotal,
+  ExpensePdfError,
   importCurrency,
   importDate,
   importMoney,
@@ -20,7 +23,7 @@ import {
 } from "@/services/expense_import_validation.ts";
 import { MAX_EXPENSE_ATTACHMENT_SIZE_BYTES } from "@/services/expense_attachment_service.ts";
 
-export class ExpensePdfError extends Error {}
+export { ExpensePdfError };
 export interface Recipient {
   name: string;
   ico: string;
@@ -172,7 +175,9 @@ function string(value: unknown): string {
 export function parseInvoiceResult(
   raw: unknown,
   company: CompanyIdentity,
+  source: "openai" | "isdoc" = "openai",
 ): {
+  source: "openai" | "isdoc";
   values: ExpenseFormInput;
   recipient: Recipient;
   recipientVerification: RecipientVerification;
@@ -282,6 +287,7 @@ export function parseInvoiceResult(
           .trim()
         : "";
       if (
+        source === "openai" &&
         /^(zaokrouhleni|halerove (vyrovnani|zaokrouhleni)|rounding)(\s.*)?$/i
           .test(name)
       ) {
@@ -382,6 +388,7 @@ export function parseInvoiceResult(
     incompleteItems,
   );
   return {
+    source,
     values,
     recipient,
     recipientVerification,
@@ -407,6 +414,29 @@ export class ExpensePdfService {
       );
     }
     const { bytes, mimeType } = document;
+    if (mimeType === "application/pdf") {
+      let xml;
+      try {
+        xml = await readEmbeddedIsdoc(bytes);
+      } catch {
+        throw new ExpensePdfError(
+          "Přílohy PDF se nepodařilo přečíst nebo PDF obsahuje více faktur ISDOC. Vyberte čitelné PDF s jednou fakturou.",
+        );
+      }
+      if (xml !== null) {
+        try {
+          const { data, warnings } = readIsdocExpense(xml);
+          const result = parseInvoiceResult(data, company, "isdoc");
+          result.warnings.push(...warnings);
+          return result;
+        } catch (error) {
+          if (error instanceof ExpensePdfError) throw error;
+          throw new ExpensePdfError(
+            "Vložený ISDOC neobsahuje čitelnou fakturu. Zkontrolujte doklad.",
+          );
+        }
+      }
+    }
     if (!this.config.apiKey.trim()) {
       throw new ExpensePdfError(
         "Zpracování dokladu není nakonfigurováno. Nastavte OPENAI_API_KEY na serveru.",

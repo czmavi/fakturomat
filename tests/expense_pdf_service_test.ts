@@ -1,3 +1,4 @@
+import { invoicePdfFile } from "./invoice_pdf_test_helper.ts";
 import {
   ExpensePdfError,
   ExpensePdfService,
@@ -44,9 +45,7 @@ const invoice = {
   }],
   vatLines: [{ vatRate: "21", baseAmount: "1000.00", vatAmount: "210.00" }],
 };
-const file = new File(["%PDF-1.7\ntest"], "invoice.pdf", {
-  type: "application/pdf",
-});
+const file = await invoicePdfFile();
 
 Deno.test("PDF recipient requires a shared identifier and rejects conflicting identifiers", async () => {
   verifyRecipient(
