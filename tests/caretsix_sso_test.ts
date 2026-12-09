@@ -48,7 +48,13 @@ function fixture() {
       : Response.json(result.data, { status: result.status });
   });
   const handle = app.handler();
-  function request(path: string, cookie = "", fields?: Record<string, string>) {
+  function request(
+    path: string,
+    cookie = "",
+    fields?: Record<string, string> | URLSearchParams,
+  ) {
+    const body = fields ? new URLSearchParams(fields) : undefined;
+    if (body && !body.has("csrf_token")) body.set("csrf_token", csrfToken);
     return withRuntime(env, () =>
       handle(
         new Request(origin + path, {
@@ -58,9 +64,7 @@ function fixture() {
               .join("; "),
             origin,
           },
-          body: fields
-            ? new URLSearchParams({ csrf_token: csrfToken, ...fields })
-            : undefined,
+          body,
         }),
       ));
   }
@@ -100,6 +104,67 @@ async function setup() {
   }
   return { env, request, control, begin, signIn, close };
 }
+
+Deno.test("SSO admins can assign existing organizations to themselves in the same session", async () => {
+  const t = await setup();
+  try {
+    const session = await t.signIn(), db = t.env.DB.sqlite;
+    const { id } = await (await t.request("/api/private", session)).json();
+    const a = crypto.randomUUID(),
+      b = crypto.randomUUID(),
+      c = crypto.randomUUID();
+    for (const org of [a, b, c]) {
+      db.prepare(
+        "INSERT INTO organizations (id, type, official_name, display_name) VALUES (?, 'SRO', ?, ?)",
+      ).run(org, org, org);
+    }
+    const select = (...ids: string[]) => {
+      const form = new URLSearchParams({ action: "assign_self" });
+      for (const org of ids) form.append("organization_id", org);
+      return form;
+    };
+    const access = (org: string) => t.request(`/o/${org}/private`, session);
+    assert(
+      (await t.request("/users", session, {
+        action: "assign_self",
+        organization_id: a,
+        csrf_token: "wrong",
+      })).status === 403,
+    );
+    assert(
+      (await t.request("/users", session, select(a, crypto.randomUUID())))
+        .status === 422,
+    );
+    assert((await access(a)).status === 404);
+    const saved = await t.request("/users", session, select(a, b));
+    assert(
+      saved.status === 303 &&
+        saved.headers.get("location") === `/o/${a}/dashboard`,
+    );
+    assert(
+      (await access(a)).status === 200 && (await access(b)).status === 200,
+    );
+    assert((await access(c)).status === 404);
+    const role = db.prepare(
+      "SELECT role FROM organization_memberships WHERE organization_id = ? AND user_id = ?",
+    );
+    assert(role.get(a, id)?.role === "MEMBER");
+    db.prepare(
+      "UPDATE organization_memberships SET role = 'OWNER' WHERE organization_id = ? AND user_id = ?",
+    ).run(a, id);
+    assert((await t.request("/users", session, select(a, a))).status === 303);
+    assert(
+      role.get(a, id)?.role === "OWNER" && role.get(b, id)?.role === "MEMBER",
+    );
+    t.control.role.role = "user";
+    assert((await t.request("/users", session, select(c))).status === 403);
+    assert(
+      (await access(c)).status === 404 && (await access(b)).status === 200,
+    );
+  } finally {
+    t.close();
+  }
+});
 
 Deno.test("SSO role changes apply to the next HTTP operation, with local organization scope and revocation", async () => {
   const t = await setup();

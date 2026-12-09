@@ -42,15 +42,17 @@ export class UserManagementService {
     }
   }
 
-  async list(actor: Actor) {
+  async listOrganizations(actor: Actor) {
     await this.requireAdmin(actor);
+    return await this.sql<{ id: string; display_name: string }[]>`
+      SELECT id, display_name FROM organizations ORDER BY lower(display_name), id
+    `;
+  }
+
+  async list(actor: Actor) {
+    const organizations = await this.listOrganizations(actor);
     const users = await this.sql<Omit<ManagedUser, "organizationIds">[]>`
       SELECT id, email, display_name, is_active, is_admin FROM users ORDER BY lower(display_name), id
-    `;
-    const organizations = await this.sql<
-      { id: string; display_name: string }[]
-    >`
-      SELECT id, display_name FROM organizations ORDER BY lower(display_name), id
     `;
     const memberships = await this.sql<
       { user_id: string; organization_id: string }[]
@@ -83,16 +85,21 @@ export class UserManagementService {
     ) {
       throw new UserManagementError("Heslo musí mít 12 až 512 znaků.");
     }
-    const organizationIds = [...new Set(input.organizationIds)];
+    const organizationIds = this.validateOrganizationIds(input.organizationIds);
+    return { ...input, email, displayName, organizationIds };
+  }
+
+  private validateOrganizationIds(ids: string[]) {
+    const organizationIds = [...new Set(ids)];
     if (
       organizationIds.length > 100 || organizationIds.some((id) => !isUuid(id))
     ) {
       throw new UserManagementError("Neplatný výběr organizací (nejvýše 100).");
     }
-    return { ...input, email, displayName, organizationIds };
+    return organizationIds;
   }
 
-  private async assign(
+  private async addMemberships(
     tx: TransactionSql,
     userId: string,
     organizationIds: string[],
@@ -105,14 +112,24 @@ export class UserManagementService {
         "Některá z vybraných organizací již neexistuje.",
       );
     }
-    tx.queue(
-      tx`DELETE FROM organization_memberships WHERE user_id = ${userId}`,
-    );
     for (const id of organizationIds) {
       tx.queue(
-        tx`INSERT INTO organization_memberships (organization_id,user_id,role) VALUES (${id},${userId},'MEMBER')`,
+        tx`INSERT INTO organization_memberships (organization_id,user_id,role) VALUES (${id},${userId},'MEMBER')
+          ON CONFLICT (organization_id, user_id) DO NOTHING`,
       );
     }
+  }
+
+  async assignToSelf(actor: AuthenticatedUser, ids: string[]) {
+    const selected = this.validateOrganizationIds(ids);
+    if (!selected.length) {
+      throw new UserManagementError("Vyberte alespoň jeden subjekt.");
+    }
+    await this.sql.begin(async (tx) => {
+      await this.requireAdmin(actor, tx);
+      await this.addMemberships(tx, actor.id, selected);
+    });
+    return selected[0];
   }
 
   async save(
@@ -176,7 +193,8 @@ export class UserManagementService {
         // Revoke existing sessions after changes to access, identity or password.
         tx.queue(tx`DELETE FROM auth_sessions WHERE user_id = ${id}`);
       }
-      await this.assign(tx, id, values.organizationIds);
+      tx.queue(tx`DELETE FROM organization_memberships WHERE user_id = ${id}`);
+      await this.addMemberships(tx, id, values.organizationIds);
     });
     return id;
   }

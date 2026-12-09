@@ -262,6 +262,24 @@ if (import.meta.main) {
     }
     sensitive.push(sso.control.access, sso.control.refresh);
     const ssoHeaders = { cookie: signed.split(";")[0] };
+    const existingOrg = crypto.randomUUID();
+    await db.prepare(
+      "INSERT INTO organizations(id,type,official_name,display_name) VALUES (?,'SRO','Existing','Existing')",
+    ).bind(existingOrg).run();
+    const emptyDashboard = await mf.dispatchFetch(
+      "https://fakturomat.test/dashboard",
+      { headers: ssoHeaders },
+    );
+    const emptyHtml = await emptyDashboard.text();
+    if (
+      emptyDashboard.status !== 200 ||
+      !emptyHtml.includes('value="assign_self"') ||
+      !emptyHtml.includes(`value="${existingOrg}"`)
+    ) {
+      throw new Error(
+        "SSO admin cannot select an existing organization on the empty dashboard",
+      );
+    }
     const adminPage = await mf.dispatchFetch("https://fakturomat.test/users", {
       headers: ssoHeaders,
       redirect: "manual",
@@ -269,7 +287,35 @@ if (import.meta.main) {
     if (adminPage.status !== 200) {
       throw new Error("Worker SSO admin access failed");
     }
-    await adminPage.body?.cancel();
+    if (!(await adminPage.text()).includes("Přiřadit si subjekty")) {
+      throw new Error(
+        "SSO admin cannot find self-assignment in user management",
+      );
+    }
+    const csrfCookie = emptyDashboard.headers.getSetCookie().find((c) =>
+      c.startsWith("fakturomat_csrf=")
+    )!.split(";")[0];
+    const assigned = await mf.dispatchFetch("https://fakturomat.test/users", {
+      method: "POST",
+      redirect: "manual",
+      headers: {
+        cookie: ssoHeaders.cookie + "; " + csrfCookie,
+        origin: "https://fakturomat.test",
+      },
+      body: new URLSearchParams({
+        action: "assign_self",
+        organization_id: existingOrg,
+        csrf_token: csrfCookie.split("=")[1],
+      }),
+    });
+    if (
+      assigned.status !== 303 ||
+      !assigned.headers.get("location")?.endsWith(`/o/${existingOrg}/dashboard`)
+    ) {
+      throw new Error(
+        "SSO self-assignment did not open the selected organization",
+      );
+    }
     sso.control.role.role = "user";
     sso.control.expireAccess = true;
     const demoted = await mf.dispatchFetch("https://fakturomat.test/users", {

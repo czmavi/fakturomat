@@ -2,6 +2,7 @@ import { page } from "fresh";
 import { Head } from "fresh/runtime";
 import { define } from "@/utils.ts";
 import { isValidCsrfToken } from "@/services/csrf_service.ts";
+import { SelfAssignmentForm } from "@/components/SelfAssignmentForm.tsx";
 import {
   UserManagementError,
   type UserManagementInput,
@@ -42,6 +43,7 @@ export const handler = define.handlers({
         }
         : empty,
       error: null as string | null,
+      assignmentError: null as string | null,
       saved: ctx.url.searchParams.has("saved"),
     });
   },
@@ -64,7 +66,15 @@ export const handler = define.handlers({
       organizationIds: form.getAll("organization_id").map(String),
     };
     const service = new UserManagementService();
+    const assigningSelf = form.get("action") === "assign_self";
     try {
+      if (assigningSelf) {
+        const firstId = await service.assignToSelf(
+          user,
+          values.organizationIds,
+        );
+        return ctx.redirect(`/o/${firstId}/dashboard`, 303);
+      }
       await service.save(user, targetId, values);
       return ctx.redirect("/users?saved=1", 303);
     } catch (error) {
@@ -74,9 +84,10 @@ export const handler = define.handlers({
       }
       return page({
         ...await service.list(user),
-        targetId,
-        values: { ...values, password: "" },
-        error: error.message,
+        targetId: assigningSelf ? null : targetId,
+        values: assigningSelf ? empty : { ...values, password: "" },
+        error: assigningSelf ? null : error.message,
+        assignmentError: assigningSelf ? error.message : null,
         saved: false,
       }, { status: error.status });
     }
@@ -96,8 +107,7 @@ export default define.page<typeof handler>(({ data, state }) => (
       </a>
       <h1 class="mt-5 text-3xl font-semibold">Správa uživatelů</h1>
       <p class="mt-3 text-[#667169]">
-        Správce má přístup ke všem organizacím. Ostatní uživatelé mohou pracovat
-        pouze s těmi, které jim přiřadíte.
+        Zde můžete přiřadit existující subjekty sobě i dalším uživatelům.
       </p>
       {data.saved && (
         <p role="status" class="mt-5 rounded-xl bg-[#d7eee0] p-4">
@@ -113,7 +123,10 @@ export default define.page<typeof handler>(({ data, state }) => (
               <li key={user.id} class="py-4">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p class="font-semibold">{user.display_name}</p>
+                    <p class="font-semibold">
+                      {user.display_name}
+                      {user.id === state.user?.id && " (váš účet)"}
+                    </p>
                     <p class="break-all text-sm text-[#667169]">{user.email}</p>
                   </div>
                   {user.is_admin !== 1 && (
@@ -126,20 +139,41 @@ export default define.page<typeof handler>(({ data, state }) => (
                   )}
                 </div>
                 <p class="mt-2 text-sm">
-                  {user.is_admin === 1
-                    ? "Správce · všechny organizace"
+                  {user.is_admin === 1 || user.id === state.user?.id
+                    ? "Správce"
                     : user.is_active
                     ? "Aktivní účet"
                     : "Deaktivovaný účet"}
                 </p>
-                {user.is_admin !== 1 && (
-                  <p class="mt-1 text-sm text-[#667169]">
-                    {user.organizationIds.length
-                      ? data.organizations.filter((o) =>
-                        user.organizationIds.includes(o.id)
-                      ).map((o) => o.display_name).join(", ")
-                      : "Bez přiřazených organizací"}
-                  </p>
+                <p class="mt-1 text-sm text-[#667169]">
+                  {user.organizationIds.length
+                    ? data.organizations.filter((o) =>
+                      user.organizationIds.includes(o.id)
+                    ).map((o) => o.display_name).join(", ")
+                    : "Bez přiřazených organizací"}
+                </p>
+                {user.id === state.user?.id && (
+                  <>
+                    {data.assignmentError && (
+                      <p role="alert" class="mt-3 text-[#962f25]">
+                        {data.assignmentError}
+                      </p>
+                    )}
+                    {data.organizations.length > user.organizationIds.length &&
+                      (
+                        <details class="mt-3" open={!!data.assignmentError}>
+                          <summary class="cursor-pointer font-semibold text-[#277a4c]">
+                            Přiřadit si subjekty
+                          </summary>
+                          <SelfAssignmentForm
+                            organizations={data.organizations.filter((org) =>
+                              !user.organizationIds.includes(org.id)
+                            )}
+                            csrfToken={state.csrfToken}
+                          />
+                        </details>
+                      )}
+                  </>
                 )}
               </li>
             ))}

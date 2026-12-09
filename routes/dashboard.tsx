@@ -2,6 +2,8 @@ import { page } from "fresh";
 import { Head } from "fresh/runtime";
 import { define } from "@/utils.ts";
 import { D1OrganizationRepository } from "@/repositories/organization_repository.ts";
+import { UserManagementService } from "@/services/user_management_service.ts";
+import { SelfAssignmentForm } from "@/components/SelfAssignmentForm.tsx";
 
 export const handler = define.handlers(async (ctx) => {
   const user = ctx.state.user;
@@ -14,7 +16,10 @@ export const handler = define.handlers(async (ctx) => {
     return ctx.redirect(`/o/${organizations[0].id}/dashboard`);
   }
 
-  return page({ user });
+  const available = user.isAdmin
+    ? await new UserManagementService().listOrganizations(user)
+    : [];
+  return page({ user, available });
 });
 
 export default define.page<typeof handler>(({ data, state }) => (
@@ -48,24 +53,34 @@ export default define.page<typeof handler>(({ data, state }) => (
     </header>
     <section class="mx-auto max-w-6xl px-5 py-12">
       <p class="text-sm font-medium text-[#277a4c]">
-        {data.user.isAdmin
-          ? "Začněte prvním subjektem"
-          : "Přístup k organizacím"}
+        Přístup k subjektům
       </p>
       <h1 class="mt-2 text-3xl font-semibold tracking-tight">
         Dobrý den, {data.user.displayName}
       </h1>
       <p class="mt-3 max-w-2xl leading-7 text-[#667169]">
         {data.user.isAdmin
-          ? "Zatím nemáte žádný subjekt. Vytvořte organizaci, pro kterou chcete spravovat doklady."
+          ? data.available.length
+            ? "Zatím nemáte přiřazený žádný subjekt. Vyberte si, se kterými chcete pracovat."
+            : "Ve Fakturomatu zatím není žádný subjekt. Vytvořte první, abyste mohli začít spravovat doklady."
           : "Zatím nemáte přiřazenou žádnou organizaci. Požádejte správce o přidělení přístupu."}
       </p>
+      {data.available.length > 0 && (
+        <SelfAssignmentForm
+          organizations={data.available}
+          csrfToken={state.csrfToken}
+        />
+      )}
       {data.user.isAdmin && (
         <a
           href="/organizations/new"
-          class="mt-7 inline-flex rounded-xl bg-[#183e2a] px-5 py-3 font-semibold text-white hover:bg-[#23583b]"
+          class={data.available.length
+            ? "mt-6 inline-block font-semibold text-[#277a4c] underline"
+            : "mt-7 inline-flex rounded-xl bg-[#183e2a] px-5 py-3 font-semibold text-white hover:bg-[#23583b]"}
         >
-          Vytvořit první subjekt
+          {data.available.length
+            ? "Vytvořit nový subjekt"
+            : "Vytvořit první subjekt"}
         </a>
       )}
     </section>
