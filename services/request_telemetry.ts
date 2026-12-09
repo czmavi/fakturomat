@@ -1,11 +1,51 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 const endpoint = "https://controlpanel.caretsix.com/v1/traces";
+type SpanAttribute = {
+  key: string;
+  value: { stringValue: string } | { intValue: string };
+};
+export type HealthResult = "ok" | "timeout" | "dependency_error";
+export type HealthProbes = Record<"DB" | "DOCUMENTS" | "FILES", {
+  status: "pending" | "ok" | "error";
+  startedAt?: number;
+  finishedAt?: number;
+}>;
 interface RequestTrace {
   exception: boolean;
   route?: string;
+  healthAttributes?: SpanAttribute[];
 }
 const current = new AsyncLocalStorage<RequestTrace>();
+
+export function recordHealthCheck(result: HealthResult, probes: HealthProbes) {
+  const state = current.getStore();
+  if (!state) return;
+  // Snapshot at the response deadline. An outstanding probe can still settle later.
+  const now = performance.now();
+  const attributes: SpanAttribute[] = [
+    { key: "health.result", value: { stringValue: result } },
+  ];
+  for (const [binding, probe] of Object.entries(probes)) {
+    const prefix = "health." + binding.toLowerCase();
+    attributes.push({
+      key: prefix + ".status",
+      value: {
+        stringValue: probe.startedAt === undefined
+          ? "not_started"
+          : probe.status,
+      },
+    });
+    if (probe.startedAt !== undefined) {
+      const duration = Math.round((probe.finishedAt ?? now) - probe.startedAt);
+      attributes.push({
+        key: prefix + ".duration_ms",
+        value: { intValue: String(duration) },
+      });
+    }
+  }
+  state.healthAttributes = attributes;
+}
 
 // Pass only Fresh's registered route pattern, never the request pathname.
 export function recordRequestRoute(route: string | null) {
@@ -43,7 +83,7 @@ export function createHttpTracer(send: typeof fetch = fetch) {
     method: string,
     start: number,
     status: number | undefined,
-    { exception, route }: RequestTrace,
+    { exception, route, healthAttributes }: RequestTrace,
     request: Request,
   ) {
     const now = Date.now();
@@ -52,10 +92,7 @@ export function createHttpTracer(send: typeof fetch = fetch) {
     if (times.length >= 2000) return;
     times.push(now);
     const end = nano(Math.max(start, now));
-    const attributes: {
-      key: string;
-      value: { stringValue: string } | { intValue: string };
-    }[] = [
+    const attributes: SpanAttribute[] = [
       { key: "http.request.method", value: { stringValue: method } },
     ];
     if (route) {
@@ -73,6 +110,7 @@ export function createHttpTracer(send: typeof fetch = fetch) {
         value: { intValue: String(status) },
       });
     }
+    if (healthAttributes) attributes.push(...healthAttributes);
     const span = {
       traceId: id(16),
       spanId: id(8),

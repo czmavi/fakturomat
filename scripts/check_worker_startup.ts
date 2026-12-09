@@ -57,7 +57,7 @@ if (import.meta.main) {
   const sso = await mockIssuer();
   const sensitive: string[] = [];
   let fioRequests = 0;
-  const exported: number[] = [];
+  const exportedHealth: number[] = [];
   const exceptionExport = Promise.withResolvers<void>();
   let invalidExport = false;
   const mf = new Miniflare(convertV4MiniflareOptions({
@@ -119,7 +119,15 @@ if (import.meta.main) {
         status === 500 && spans[0].events?.length === 1 &&
         spans[0].events[0].name === "exception"
       ) exceptionExport.resolve();
-      exported.push(status);
+      if (spans[0].name === "GET /health") {
+        const dbStatus = spans[0].attributes.find((a: { key: string }) =>
+          a.key === "health.db.status"
+        )?.value.stringValue;
+        if (dbStatus !== (status === 503 ? "error" : "ok")) {
+          invalidExport = true;
+        }
+        exportedHealth.push(status);
+      }
       // Exporter is unavailable for the entire application smoke test.
       return new Response(null, { status: 503 });
     },
@@ -806,10 +814,13 @@ if (import.meta.main) {
         )
       ),
     ]);
-    if (invalidExport || !exported.includes(200) || !exported.includes(503)) {
+    if (
+      invalidExport || !exportedHealth.includes(200) ||
+      !exportedHealth.includes(503)
+    ) {
       throw new Error(
         `Worker OTLP export contract failed: invalid=${invalidExport} status=${
-          exported.join(",")
+          exportedHealth.join(",")
         }`,
       );
     }

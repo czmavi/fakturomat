@@ -1,6 +1,7 @@
 import { App, csrf } from "fresh";
 import type { State } from "@/utils.ts";
 import { withRuntime } from "@/config/runtime.ts";
+import { createHttpTracer } from "@/services/request_telemetry.ts";
 import { requestContextMiddleware } from "@/services/request_context_middleware.ts";
 import { handler } from "@/routes/health.ts";
 import organizationScope from "@/routes/o/[organizationId]/_middleware.ts";
@@ -35,6 +36,32 @@ async function check(response: Response, status: number) {
     await response.text() ===
       JSON.stringify({ status: status === 200 ? "ok" : "error" }),
   );
+}
+async function tracedHealth(
+  env: ReturnType<typeof testRuntime>,
+  status: number,
+) {
+  let body = "";
+  const trace = createHttpTracer((_url, init) => {
+    body = String(init?.body);
+    return Promise.resolve(new Response(null, { status: 204 }));
+  });
+  const pending: Promise<void>[] = [];
+  const request = new Request("https://fakturomat.test/health");
+  await check(
+    await trace(request, "test-key", {
+      waitUntil: (p) => pending.push(p),
+    }, () => withRuntime(env, healthResponse)),
+    status,
+  );
+  await Promise.all(pending);
+  assert(!body.includes("secret infrastructure detail"));
+  const span = JSON.parse(body).resourceSpans[0].scopeSpans[0].spans[0];
+  const attrs: Record<string, string> = {};
+  for (const { key, value } of span.attributes) {
+    attrs[key] = value.stringValue ?? value.intValue;
+  }
+  return attrs;
 }
 Deno.test("GET /health is public, uncached, ignores cookies and does not write", async () => {
   const env = testRuntime();
@@ -100,7 +127,13 @@ Deno.test("health tolerates a dependency taking longer than one second", async (
     return null;
   };
   try {
-    await check(await withRuntime(env, healthResponse), 200);
+    const attrs = await tracedHealth(env, 200);
+    assert(attrs["health.result"] === "ok");
+    for (const binding of ["db", "documents", "files"]) {
+      assert(attrs[`health.${binding}.status`] === "ok");
+      assert(Number(attrs[`health.${binding}.duration_ms`]) >= 0);
+    }
+    assert(Number(attrs["health.files.duration_ms"]) >= 1000);
   } finally {
     env.DB.sqlite.close();
   }
@@ -115,8 +148,12 @@ Deno.test("health logs the failed binding without sensitive error details", asyn
   env.FILES.head = () => {
     throw new Error("secret infrastructure detail");
   };
+  env.DOCUMENTS.head = () => new Promise(() => {});
   try {
-    await check(await withRuntime(env, healthResponse), 503);
+    const attrs = await tracedHealth(env, 503);
+    assert(attrs["health.result"] === "dependency_error");
+    assert(attrs["health.files.status"] === "error");
+    assert(attrs["health.documents.status"] === "pending");
     assert(logs.length === 1);
     const diagnostic = logs[0][1] as {
       reason: string;
@@ -147,8 +184,15 @@ Deno.test("health returns 503 within a short deadline for a stalled dependency",
   env.DOCUMENTS.head = () => new Promise(() => {});
   const started = performance.now();
   try {
-    await check(await withRuntime(env, healthResponse), 503);
+    const attrs = await tracedHealth(env, 503);
     assert(performance.now() - started < HEALTH_TIMEOUT_MS + 1000);
+    assert(attrs["health.result"] === "timeout");
+    assert(attrs["health.documents.status"] === "pending");
+    assert(
+      Number(attrs["health.documents.duration_ms"]) >= HEALTH_TIMEOUT_MS - 50,
+    );
+    assert(attrs["health.db.status"] === "ok");
+    assert(attrs["health.files.status"] === "ok");
   } finally {
     env.DB.sqlite.close();
   }

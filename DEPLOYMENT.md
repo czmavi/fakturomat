@@ -167,6 +167,16 @@ stav každého bindingu (`pending`, `ok`, `error`), bez původních chybových z
 či citlivých údajů. Timeout externího monitoru nastavte nad 3 sekundy
 (doporučeně alespoň 5 sekund).
 
+V **Fakturomat → Traces** otevřete serverový span `GET /health`. Atribut
+`health.result` má hodnotu `ok`, `timeout` nebo `dependency_error`. Pro každý
+binding (`db`, `documents`, `files`) najdete stav a dobu měření, například
+`health.documents.status` a `health.documents.duration_ms`. Při timeoutu
+označuje `pending` kontrolu, která do společného limitu nedoběhla. Při
+`dependency_error` označuje `error` selhávající kontrolu. Souběžné kontroly
+mohou být při vrácení odpovědi ještě `pending` a jejich doba měření končí v
+okamžiku odpovědi. Stav `not_started` označuje kontrolu, která se vůbec
+nespustila.
+
 Nasazení: `deno task deploy`; nejsou potřeba nové secrets ani DB migrace. V
 CaretSix Control nastavte výše uvedenou HTTPS URL, metodu GET a očekávaný
 status 200. Ověřte bez cookies a bez následování přesměrování:

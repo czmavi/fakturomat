@@ -1,23 +1,32 @@
 import { runtime } from "@/config/runtime.ts";
+import {
+  type HealthProbes,
+  type HealthResult,
+  recordHealthCheck,
+} from "@/services/request_telemetry.ts";
 
 export const HEALTH_TIMEOUT_MS = 3000;
 
 export async function healthResponse(): Promise<Response> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const started = performance.now();
-  const checks: Record<string, "pending" | "ok" | "error"> = {
-    DB: "pending",
-    DOCUMENTS: "pending",
-    FILES: "pending",
+  const checks: HealthProbes = {
+    DB: { status: "pending" },
+    DOCUMENTS: { status: "pending" },
+    FILES: { status: "pending" },
   };
-  let timedOut = false;
-  async function probe(name: string, run: () => Promise<unknown>) {
+  let result: HealthResult = "dependency_error";
+  async function probe(name: keyof HealthProbes, run: () => Promise<unknown>) {
+    const check = checks[name];
+    check.startedAt = performance.now();
     try {
       await run();
-      checks[name] = "ok";
+      check.status = "ok";
     } catch {
-      checks[name] = "error";
+      check.status = "error";
       throw new Error("Health dependency failed");
+    } finally {
+      check.finishedAt = performance.now();
     }
   }
   try {
@@ -43,24 +52,30 @@ export async function healthResponse(): Promise<Response> {
       new Promise<never>((_, reject) => {
         timer = setTimeout(
           () => {
-            timedOut = true;
+            result = "timeout";
             reject(new Error("Health timeout"));
           },
           HEALTH_TIMEOUT_MS,
         );
       }),
     ]);
+    result = "ok";
     return response(true);
   } catch {
     // Never log raw dependency errors: they can contain infrastructure secrets.
     console.warn("Healthcheck failed", {
-      reason: timedOut ? "timeout" : "dependency_error",
+      reason: result,
       elapsedMs: Math.round(performance.now() - started),
-      checks: { ...checks },
+      checks: {
+        DB: checks.DB.status,
+        DOCUMENTS: checks.DOCUMENTS.status,
+        FILES: checks.FILES.status,
+      },
     });
     return response(false);
   } finally {
     clearTimeout(timer);
+    recordHealthCheck(result, checks);
   }
 }
 
