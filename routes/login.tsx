@@ -1,25 +1,32 @@
 import { page } from "fresh";
 import { Head } from "fresh/runtime";
 import { define } from "@/utils.ts";
+import { getBetterAuthUrl } from "@/config/env.ts";
+import { runtime } from "@/config/runtime.ts";
+import { startSso } from "@/services/sso/login.ts";
 import { getAuth } from "@/services/better_auth.ts";
 import { isValidCsrfToken } from "@/services/csrf_service.ts";
 
 interface LoginData {
+  link: boolean;
   error: string | null;
   email: string;
 }
 
 export const handler = define.handlers<LoginData>({
   GET(ctx) {
-    if (ctx.state.user !== null) return ctx.redirect("/dashboard");
-    return page({ error: null, email: "" });
+    const link = ctx.url.searchParams.get("sso") === "link";
+    if (!link && ctx.state.user !== null) return ctx.redirect("/dashboard");
+    return page({ link, error: null, email: "" });
   },
   async POST(ctx) {
-    if (ctx.state.user !== null) return ctx.redirect("/dashboard");
+    const link = ctx.url.searchParams.get("sso") === "link";
+    if (!link && ctx.state.user !== null) return ctx.redirect("/dashboard");
 
     const form = await ctx.req.formData();
     if (!isValidCsrfToken(ctx.state.csrfToken, form.get("csrf_token"))) {
       return page({
+        link,
         error: "Platnost formuláře vypršela. Zkuste to znovu.",
         email: "",
       }, {
@@ -29,17 +36,40 @@ export const handler = define.handlers<LoginData>({
 
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
-    const authResponse = await getAuth().api.signInEmail({
-      body: { email, password, rememberMe: true },
-      headers: ctx.req.headers,
-      asResponse: true,
-    });
+    const headers = new Headers(ctx.req.headers);
+    headers.set("Content-Type", "application/json");
+    headers.delete("Content-Length");
+    const authResponse = await getAuth().handler(
+      new Request(getBetterAuthUrl() + "/api/auth/sign-in/email", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ email, password, rememberMe: true }),
+      }),
+    );
     if (!authResponse.ok) {
-      return page({ error: "Neplatný e-mail nebo heslo.", email }, {
-        status: 401,
+      const limited = authResponse.status === 429;
+      return page({
+        link,
+        error: limited
+          ? "Příliš mnoho pokusů. Zkuste to za chvíli."
+          : "Neplatný e-mail nebo heslo.",
+        email,
+      }, {
+        status: limited ? 429 : 401,
       });
     }
 
+    if (link) {
+      // Consume the password proof without giving the browser a second session.
+      const { token, user } = await authResponse.json();
+      const proof = await runtime().DB.prepare(
+        "DELETE FROM auth_sessions WHERE token = ? AND user_id = ? AND sso_subject IS NULL RETURNING user_id",
+      ).bind(token, user.id).first<{ user_id: string }>();
+      if (!proof) {
+        return new Response("Propojení účtu se nezdařilo.", { status: 403 });
+      }
+      return await startSso(proof.user_id);
+    }
     const response = ctx.redirect("/dashboard", 303);
     for (const cookie of authResponse.headers.getSetCookie()) {
       response.headers.append("Set-Cookie", cookie);
@@ -67,7 +97,9 @@ export default define.page<typeof handler>(({ data, state }) => (
         Vítejte zpět
       </h1>
       <p class="mt-2 text-sm leading-6 text-[#667169]">
-        Přihlaste se ke svým subjektům a dokladům.
+        {data.link
+          ? "Tento e-mail už používá místní účet. Zadejte jeho heslo a poté znovu potvrďte stejnou identitu v CaretSix SSO."
+          : "Přihlaste se ke svým subjektům a dokladům."}
       </p>
 
       {data.error && (
@@ -113,9 +145,15 @@ export default define.page<typeof handler>(({ data, state }) => (
           class="w-full rounded-xl bg-[#183e2a] px-4 py-3 font-semibold text-white transition hover:bg-[#23583b] focus:outline-none focus:ring-3 focus:ring-[#b9ddc8]"
           type="submit"
         >
-          Přihlásit se
+          {data.link ? "Ověřit heslo a propojit s SSO" : "Přihlásit se"}
         </button>
       </form>
+      <a
+        href="/login/sso"
+        class="mt-3 block w-full rounded-xl border border-[#cad2cb] px-4 py-3 text-center font-semibold text-[#183e2a] hover:bg-[#f3f5f2]"
+      >
+        Přihlásit přes SSO
+      </a>
     </section>
   </main>
 ));

@@ -1,5 +1,6 @@
 import { define } from "@/utils.ts";
 import { getAppEnvironment } from "@/config/env.ts";
+import { SsoError } from "@/services/sso/provider.ts";
 import { loadAuthState } from "@/services/auth_service.ts";
 import {
   createCsrfCookie,
@@ -24,9 +25,25 @@ export const requestContextMiddleware = define.middleware(async (ctx) => {
     );
   }
   const csrfState = getOrCreateCsrfToken(ctx.req);
-  const authState = await loadAuthState(ctx.req);
-
-  ctx.state.user = authState.user;
+  const publicAuth = [
+    "/login/sso",
+    "/auth/callback",
+    "/logout",
+    "/api/auth/sign-out",
+    "/api/auth/sign-in/email",
+  ];
+  try {
+    ctx.state.user = publicAuth.includes(ctx.url.pathname)
+      ? null
+      : (await loadAuthState(ctx.req)).user;
+  } catch (error) {
+    if (!(error instanceof SsoError)) throw error;
+    return applySecurityHeaders(
+      error.response(ctx.url.pathname),
+      ctx.url,
+      getAppEnvironment(),
+    );
+  }
   ctx.state.csrfToken = csrfState.token;
   ctx.state.organizations = [];
   ctx.state.currentOrganization = null;

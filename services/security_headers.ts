@@ -27,6 +27,7 @@ function contentSecurityPolicy(
   environment: AppEnvironment,
   nonce?: string,
   allowImageConversion = false,
+  linkSsoAccount = false,
 ): string {
   if (isTemplatePreview) {
     return [
@@ -46,7 +47,9 @@ function contentSecurityPolicy(
     "base-uri 'self'",
     "connect-src 'self' https://controlpanel.caretsix.com/v1/traces",
     "font-src 'self'",
-    "form-action 'self'",
+    linkSsoAccount
+      ? "form-action 'self' https://sso.caretsix.com"
+      : "form-action 'self'",
     "frame-ancestors 'none'",
     "img-src 'self' data:",
     "object-src 'none'",
@@ -75,6 +78,7 @@ export function applySecurityHeaders(
         environment,
         freshRenderNonce(response),
         /^\/o\/[^/]+\/expenses(?:\/|$)/.test(url.pathname),
+        url.pathname === "/login" && url.searchParams.get("sso") === "link",
       ),
     );
   }

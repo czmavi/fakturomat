@@ -21,7 +21,7 @@ export const handler = define.handlers({
     const user = ctx.state.user;
     if (!user) return ctx.redirect("/login");
     if (!user.isAdmin) return new Response("Přístup odepřen.", { status: 403 });
-    const data = await new UserManagementService().list(user.id);
+    const data = await new UserManagementService().list(user);
     const id = ctx.url.searchParams.get("edit");
     const selected = data.users.find((item) =>
       item.id === id && item.is_admin !== 1
@@ -65,7 +65,7 @@ export const handler = define.handlers({
     };
     const service = new UserManagementService();
     try {
-      await service.save(user.id, targetId, values);
+      await service.save(user, targetId, values);
       return ctx.redirect("/users?saved=1", 303);
     } catch (error) {
       if (!(error instanceof UserManagementError)) throw error;
@@ -73,7 +73,7 @@ export const handler = define.handlers({
         return new Response(error.message, { status: error.status });
       }
       return page({
-        ...await service.list(user.id),
+        ...await service.list(user),
         targetId,
         values: { ...values, password: "" },
         error: error.message,

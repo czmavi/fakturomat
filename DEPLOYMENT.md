@@ -68,6 +68,19 @@ neúspěšné, ale již nasazený Worker ani migrace se automaticky nevracejí z
 migrace proto pište zpětně kompatibilně se stávající verzí aplikace. Workflow
 neprovádí import PostgreSQL, reset databáze ani opakované vytváření uživatelů.
 
+### Přihlášení přes CaretSix SSO
+
+Registrace veřejného klienta `fakturomat` u issueru `https://sso.caretsix.com`
+musí povolovat přesně `https://fakturomat.caretsix.com/auth/callback` a PKCE
+S256. Worker potřebuje odchozí HTTPS spojení k issueru pro výměnu kódu, veřejné
+podpisové klíče, obnovu tokenů a kontrolu `/api/me/role`. Pro šifrování tokenů v
+D1 používá stávající `BETTER_AUTH_SECRET`. Migraci `0008_caretsix_sso.sql`
+aplikujte před nasazením Workeru. Produkční workflow ji provede automaticky.
+
+Uživatel se shodným místním e-mailem při prvním propojení ověří místní heslo a
+znovu potvrdí SSO přihlášení. Nově vytvořeným účtům přiřaďte potřebná členství v
+organizacích ve správě uživatelů.
+
 ### Automatické slučování Dependabot PR
 
 Workflow `Merge Dependabot updates` automaticky sloučí do `main` PR s jedním

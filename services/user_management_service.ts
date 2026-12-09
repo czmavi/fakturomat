@@ -2,6 +2,9 @@ import { hashPassword } from "better-auth/crypto";
 import { getDb } from "@/database/client.ts";
 import type { Sql, TransactionSql } from "@/database/d1.ts";
 import { isUuid } from "@/domain/organizations/types.ts";
+import type { AuthenticatedUser } from "@/domain/auth/types.ts";
+
+type Actor = string | AuthenticatedUser;
 
 export class UserManagementError extends Error {
   constructor(message: string, readonly status = 422) {
@@ -27,14 +30,20 @@ export interface UserManagementInput {
 export class UserManagementService {
   constructor(private readonly sql: Sql = getDb()) {}
 
-  async requireAdmin(actorId: string, sql: Sql = this.sql) {
-    const rows =
-      await sql`SELECT id FROM users WHERE id = ${actorId} AND is_admin = 1 AND is_active = 1`;
-    if (!rows.length) throw new UserManagementError("Přístup odepřen.", 403);
+  async requireAdmin(actor: Actor, sql: Sql = this.sql) {
+    const id = typeof actor === "string" ? actor : actor.id;
+    // SSO actors come from the live role check in the request middleware.
+    const sso = typeof actor !== "string" && actor.authMethod === "sso";
+    const [account] = await sql<
+      { is_admin: number }[]
+    >`SELECT is_admin FROM users WHERE id = ${id} AND is_active = 1`;
+    if (!account || !(sso ? actor.isAdmin : account.is_admin === 1)) {
+      throw new UserManagementError("Přístup odepřen.", 403);
+    }
   }
 
-  async list(actorId: string) {
-    await this.requireAdmin(actorId);
+  async list(actor: Actor) {
+    await this.requireAdmin(actor);
     const users = await this.sql<Omit<ManagedUser, "organizationIds">[]>`
       SELECT id, email, display_name, is_active, is_admin FROM users ORDER BY lower(display_name), id
     `;
@@ -107,11 +116,11 @@ export class UserManagementService {
   }
 
   async save(
-    actorId: string,
+    actor: Actor,
     targetId: string | null,
     input: UserManagementInput,
   ) {
-    await this.requireAdmin(actorId);
+    await this.requireAdmin(actor);
     const values = this.validate(input, targetId === null);
     const id = targetId ?? crypto.randomUUID();
     if (!isUuid(id)) {
@@ -121,7 +130,7 @@ export class UserManagementService {
       ? await hashPassword(values.password)
       : null;
     await this.sql.begin(async (tx) => {
-      await this.requireAdmin(actorId, tx);
+      await this.requireAdmin(actor, tx);
       if (targetId !== null) {
         const users = await tx<
           { is_admin: number }[]

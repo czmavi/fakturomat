@@ -35,24 +35,27 @@
     "npm:@aws-sdk/s3-request-presigner@^3.1184.0": "3.1185.0",
     "npm:@babel/core@^7.28.0": "7.29.7",
     "npm:@babel/preset-react@^7.27.1": "7.29.7_@babel+core@7.29.7",
-    "npm:@cloudflare/vite-plugin@^1.72.0": "1.72.1_vite@8.4.1__@types+node@26.6.11__esbuild@0.25.12_wrangler@4.171.0_@types+node@26.6.11_esbuild@0.25.12",
+    "npm:@cloudflare/vite-plugin@^1.72.0": "1.72.1_vite@8.4.1_wrangler@4.171.0_@types+node@26.6.11_esbuild@0.25.12",
+    "npm:@openauthjs/openauth@0.4.3": "0.4.3_arctic@2.3.4_hono@4.13.24",
     "npm:@opentelemetry/api@^1.9.0": "1.9.1",
     "npm:@pdf-lib/fontkit@1.1.1": "1.1.1",
-    "npm:@preact/signals@^2.11.4": "2.11.4_preact@11.2.0__preact-render-to-string@6.8.3_preact-render-to-string@6.8.3__preact@11.2.0",
-    "npm:@preact/signals@^2.5.1": "2.11.4_preact@11.2.0__preact-render-to-string@6.8.3_preact-render-to-string@6.8.3__preact@11.2.0",
-    "npm:@prefresh/vite@^2.4.8": "2.4.12_preact@11.2.0__preact-render-to-string@6.8.3_vite@8.4.1__@types+node@26.6.11__esbuild@0.25.12_@types+node@26.6.11_esbuild@0.25.12",
+    "npm:@preact/signals@^2.11.4": "2.11.4_preact@11.2.0_preact-render-to-string@6.8.3__preact@11.2.0",
+    "npm:@preact/signals@^2.5.1": "2.11.4_preact@11.2.0_preact-render-to-string@6.8.3__preact@11.2.0",
+    "npm:@prefresh/vite@^2.4.8": "2.4.12_preact@11.2.0_vite@8.4.1_@types+node@26.6.11_esbuild@0.25.12",
     "npm:@remix-run/node-fetch-server@0.12": "0.12.0",
-    "npm:@tailwindcss/vite@^4.3.5": "4.3.5_vite@8.4.1__@types+node@26.6.11__esbuild@0.25.12_@types+node@26.6.11_esbuild@0.25.12",
+    "npm:@tailwindcss/vite@^4.3.5": "4.3.5_vite@8.4.1_@types+node@26.6.11_esbuild@0.25.12",
     "npm:@types/babel__core@^7.20.5": "7.20.5",
     "npm:@types/node@26.6.11": "26.6.11",
     "npm:@types/pg@8.23.1": "8.23.1",
     "npm:@types/qrcode@^1.5.6": "1.5.6",
     "npm:better-auth@1.7.29": "1.7.29_pg@8.23.1_@opentelemetry+api@1.9.1",
+    "npm:better-call@1.4.6": "1.4.6_zod@4.6.7",
     "npm:dejavu-fonts-ttf@2.37.3": "2.37.3",
     "npm:esbuild-wasm@~0.25.11": "0.25.12",
     "npm:esbuild@0.25.7": "0.25.7",
     "npm:esbuild@~0.25.5": "0.25.12",
     "npm:heic-to@1.6.7": "1.6.7",
+    "npm:jose@6.3.0": "6.3.0",
     "npm:miniflare@5.20261201.0-beta": "5.20261201.0-beta",
     "npm:pdf-lib@1.17.1": "1.17.1",
     "npm:pg@8.23.1": "8.23.1",
@@ -67,7 +70,8 @@
     "npm:tailwindcss@^4.3.5": "4.3.5",
     "npm:vite@^7.1.4": "7.3.8_@types+node@26.6.11",
     "npm:vite@^8.4.1": "8.4.1_@types+node@26.6.11_esbuild@0.25.12",
-    "npm:wrangler@^4.171.0": "4.171.0"
+    "npm:wrangler@^4.171.0": "4.171.0",
+    "npm:zod@^4.5.4": "4.6.7"
   },
   "jsr": {
     "@deno/esbuild-plugin@1.2.1": {
@@ -589,15 +593,15 @@
         "@babel/helper-validator-identifier"
       ]
     },
-    "@better-auth/core@1.7.29_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
+    "@better-auth/core@1.7.29_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
       "integrity": "sha512-zLDC4nUtBz7t3uPM+TG6OukkALYQYi+IxWjBNX59ynSiyHomXLj0q2dDe6k61y3mFzhSAdDYhjZ/0D0W/LGcyw==",
       "dependencies": [
         "@better-auth/utils",
         "@better-fetch/fetch",
         "@opentelemetry/api",
-        "@standard-schema/spec",
+        "@standard-schema/spec@1.1.0",
         "better-call",
-        "jose",
+        "jose@6.3.0",
         "kysely",
         "nanostores",
         "zod"
@@ -606,14 +610,14 @@
         "@opentelemetry/api"
       ]
     },
-    "@better-auth/drizzle-adapter@1.7.29_@better-auth+core@1.7.29__@better-auth+utils@0.5.1__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6___zod@4.6.7__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
+    "@better-auth/drizzle-adapter@1.7.29_@better-auth+core@1.7.29_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
       "integrity": "sha512-CiIWG+ahxEhVAKgOVHoclzPFrDEGJhTOPk/CvHRCnFS/06bVdk/bTXFd4U5NUfjeXnaA5W2A4A2+zOMCR9walg==",
       "dependencies": [
         "@better-auth/core",
         "@better-auth/utils"
       ]
     },
-    "@better-auth/kysely-adapter@1.7.29_@better-auth+core@1.7.29__@better-auth+utils@0.5.1__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6___zod@4.6.7__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.1_kysely@0.29.9_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_nanostores@1.5.5": {
+    "@better-auth/kysely-adapter@1.7.29_@better-auth+core@1.7.29_@better-auth+utils@0.5.1_kysely@0.29.9_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_nanostores@1.5.5": {
       "integrity": "sha512-jPYkt84dAvsVTyBSEQ8o7hyYnpXxhvsa53AP8sRzvxC1M9BrBWFr+2YQposy+4SgfcPVJCbwlLhTl8YN8pAGqg==",
       "dependencies": [
         "@better-auth/core",
@@ -624,28 +628,28 @@
         "kysely"
       ]
     },
-    "@better-auth/memory-adapter@1.7.29_@better-auth+core@1.7.29__@better-auth+utils@0.5.1__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6___zod@4.6.7__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
+    "@better-auth/memory-adapter@1.7.29_@better-auth+core@1.7.29_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
       "integrity": "sha512-uMqyezB5wNuB+E0MjDQwh8XxnJgrYB3kw4eDIWCeFDhxwEI/Vxop8Qz8MIu31BN21ivP01FAwuuTvegmRVRjuQ==",
       "dependencies": [
         "@better-auth/core",
         "@better-auth/utils"
       ]
     },
-    "@better-auth/mongo-adapter@1.7.29_@better-auth+core@1.7.29__@better-auth+utils@0.5.1__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6___zod@4.6.7__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
+    "@better-auth/mongo-adapter@1.7.29_@better-auth+core@1.7.29_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
       "integrity": "sha512-oTxEGVpqkGT1maS49+5l66+w1Ly9Qxe0rR1hZxM+j6csgBR/9jhhB4L+9MTUp7HensdFsFrahs8YJZ0AF4DSjw==",
       "dependencies": [
         "@better-auth/core",
         "@better-auth/utils"
       ]
     },
-    "@better-auth/prisma-adapter@1.7.29_@better-auth+core@1.7.29__@better-auth+utils@0.5.1__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6___zod@4.6.7__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
+    "@better-auth/prisma-adapter@1.7.29_@better-auth+core@1.7.29_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
       "integrity": "sha512-0hslQE28c8CF3p1hIf1D/vVBQOm8DO40JLPV4uGLXSZlB1wqmuLOBOZ7wbPiw2NHggJm8WBRbO1WJ9JYL7ROYQ==",
       "dependencies": [
         "@better-auth/core",
         "@better-auth/utils"
       ]
     },
-    "@better-auth/telemetry@1.7.29_@better-auth+core@1.7.29__@better-auth+utils@0.5.1__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6___zod@4.6.7__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
+    "@better-auth/telemetry@1.7.29_@better-auth+core@1.7.29_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
       "integrity": "sha512-0XVUsU6Gr+v0QaF6VK9Lu+EOn/fMLCWR/YvCXSZvoqimn7+8WDXNdJcfREXCIaLTnDDmS8a+lFNNzBVQt+3r2w==",
       "dependencies": [
         "@better-auth/core",
@@ -675,7 +679,7 @@
         "workerd"
       ]
     },
-    "@cloudflare/vite-plugin@1.72.1_vite@8.4.1__@types+node@26.6.11__esbuild@0.25.12_wrangler@4.171.0_@types+node@26.6.11_esbuild@0.25.12": {
+    "@cloudflare/vite-plugin@1.72.1_vite@8.4.1_wrangler@4.171.0_@types+node@26.6.11_esbuild@0.25.12": {
       "integrity": "sha512-foFLmXPLy7NcG6NXCUbvc7i3EZHOoHrJoBIhOTKc+H/+d/wyxuQKh1uTE4FrLnbplhpPn6jy6yDxovLAplJQzg==",
       "dependencies": [
         "@cloudflare/unenv-preset",
@@ -1335,8 +1339,50 @@
     "@noble/hashes@2.5.0": {
       "integrity": "sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA=="
     },
+    "@openauthjs/openauth@0.4.3_arctic@2.3.4_hono@4.13.24": {
+      "integrity": "sha512-RlnjqvHzqcbFVymEwhlUEuac4utA5h4nhSK/i2szZuQmxTIqbGUxZ+nM+avM+VV4Ing+/ZaNLKILoXS3yrkOOw==",
+      "dependencies": [
+        "@standard-schema/spec@1.0.0-beta.3",
+        "arctic",
+        "aws4fetch",
+        "hono",
+        "jose@5.9.6"
+      ]
+    },
     "@opentelemetry/api@1.9.1": {
       "integrity": "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q=="
+    },
+    "@oslojs/asn1@1.0.0": {
+      "integrity": "sha512-zw/wn0sj0j0QKbIXfIlnEcTviaCzYOY3V5rAyjR6YtOByFtJiT574+8p9Wlach0lZH9fddD4yb9laEAIl4vXQA==",
+      "dependencies": [
+        "@oslojs/binary"
+      ],
+      "deprecated": true
+    },
+    "@oslojs/binary@1.0.0": {
+      "integrity": "sha512-9RCU6OwXU6p67H4NODbuxv2S3eenuQ4/WFLrsq+K/k682xrznH5EVWA7N4VFk9VYVcbFtKqur5YQQZc0ySGhsQ==",
+      "deprecated": true
+    },
+    "@oslojs/crypto@1.0.1": {
+      "integrity": "sha512-7n08G8nWjAr/Yu3vu9zzrd0L9XnrJfpMioQcvCMxBIiF5orECHe5/3J0jmXRVvgfqMm/+4oxlQ+Sq39COYLcNQ==",
+      "dependencies": [
+        "@oslojs/asn1",
+        "@oslojs/binary"
+      ],
+      "deprecated": true
+    },
+    "@oslojs/encoding@0.4.1": {
+      "integrity": "sha512-hkjo6MuIK/kQR5CrGNdAPZhS01ZCXuWDRJ187zh6qqF2+yMHZpD9fAYpX8q2bOO6Ryhl3XpCT6kUX76N8hhm4Q=="
+    },
+    "@oslojs/encoding@1.1.0": {
+      "integrity": "sha512-70wQhgYmndg4GCPxPPxPGevRKqTIJ2Nh4OkiMWmDAVYsTQ+Ta7Sq+rPevXyXGdzr30/qZBnyOalCszoMxlyldQ=="
+    },
+    "@oslojs/jwt@0.2.0": {
+      "integrity": "sha512-bLE7BtHrURedCn4Mco3ma9L4Y1GR2SMBuIvjWr7rmQ4/W/4Jy70TIAgZ+0nIlk0xHz1vNP8x8DCns45Sb2XRbg==",
+      "dependencies": [
+        "@oslojs/encoding@0.4.1"
+      ],
+      "deprecated": true
     },
     "@oxc-project/types@0.160.0": {
       "integrity": "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="
@@ -1379,7 +1425,7 @@
     "@preact/signals-core@1.14.5": {
       "integrity": "sha512-vcRv7Ityz5JVmeiVqIluLFzT/PDS/AlhHUpw3/aUWqcVUs6bDGIPXE/6RSC4evBNWYvnniozg5Syfj33al3gkg=="
     },
-    "@preact/signals@2.11.4_preact@11.2.0__preact-render-to-string@6.8.3_preact-render-to-string@6.8.3__preact@11.2.0": {
+    "@preact/signals@2.11.4_preact@11.2.0_preact-render-to-string@6.8.3__preact@11.2.0": {
       "integrity": "sha512-Rb+5RPo9gWSaHtzJeauhHxiC8KP/IF2DEPkHPEOGOnuy2wnJzRqyeLRankUCYd6ADqtxS6GnWGv6Ie343d8aYw==",
       "dependencies": [
         "@preact/signals-core",
@@ -1389,7 +1435,7 @@
     "@prefresh/babel-plugin@0.5.3": {
       "integrity": "sha512-57LX2SHs4BX2s1IwCjNzTE2OJeEepRCNf1VTEpbNcUyHfMO68eeOWGDIt4ob9aYlW6PEWZ1SuwNikuoIXANDtQ=="
     },
-    "@prefresh/core@1.5.11_preact@11.2.0__preact-render-to-string@6.8.3_preact-render-to-string@6.8.3__preact@11.2.0": {
+    "@prefresh/core@1.5.11_preact@11.2.0_preact-render-to-string@6.8.3__preact@11.2.0": {
       "integrity": "sha512-Ml00PP8jeHaADxfQqxUs4+M5JS+T5J26UnvPVfsrmlpGw2I3e9XtM0DMeuzkmvg+Tn7VdHSMpLBrDPG0iHoDqQ==",
       "dependencies": [
         "preact@11.2.0_preact-render-to-string@6.8.3"
@@ -1398,7 +1444,7 @@
     "@prefresh/utils@1.2.1": {
       "integrity": "sha512-vq/sIuN5nYfYzvyayXI4C2QkprfNaHUQ9ZX+3xLD8nL3rWyzpxOm1+K7RtMbhd+66QcaISViK7amjnheQ/4WZw=="
     },
-    "@prefresh/vite@2.4.12_preact@11.2.0__preact-render-to-string@6.8.3_vite@8.4.1__@types+node@26.6.11__esbuild@0.25.12_@types+node@26.6.11_esbuild@0.25.12": {
+    "@prefresh/vite@2.4.12_preact@11.2.0_vite@8.4.1_@types+node@26.6.11_esbuild@0.25.12": {
       "integrity": "sha512-FY1fzXpUjiuosznMV0YM7XAOPZjB5FIdWS0W24+XnlxYkt9hNAwwsiKYn+cuTEoMtD/ZVazS5QVssBr9YhpCQA==",
       "dependencies": [
         "@babel/core",
@@ -1681,6 +1727,9 @@
     "@speed-highlight/core@1.2.24": {
       "integrity": "sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw=="
     },
+    "@standard-schema/spec@1.0.0-beta.3": {
+      "integrity": "sha512-0ifF3BjA1E8SY9C+nUew8RefNOIq0cDlYALPty4rhUm8Rrl6tCM8hBT4bhGhx7I7iXD0uAgt50lgo8dD73ACMw=="
+    },
     "@standard-schema/spec@1.1.0": {
       "integrity": "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="
     },
@@ -1771,7 +1820,7 @@
         "@tailwindcss/oxide-win32-x64-msvc"
       ]
     },
-    "@tailwindcss/vite@4.3.5_vite@8.4.1__@types+node@26.6.11__esbuild@0.25.12_@types+node@26.6.11_esbuild@0.25.12": {
+    "@tailwindcss/vite@4.3.5_vite@8.4.1_@types+node@26.6.11_esbuild@0.25.12": {
       "integrity": "sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ==",
       "dependencies": [
         "@tailwindcss/node",
@@ -1875,8 +1924,20 @@
         "color-convert"
       ]
     },
+    "arctic@2.3.4": {
+      "integrity": "sha512-+p30BOWsctZp+CVYCt7oAean/hWGW42sH5LAcRQX56ttEkFJWbzXBhmSpibbzwSJkRrotmsA+oAoJoVsU0f5xA==",
+      "dependencies": [
+        "@oslojs/crypto",
+        "@oslojs/encoding@1.1.0",
+        "@oslojs/jwt"
+      ],
+      "deprecated": true
+    },
     "asynckit@0.4.0": {
       "integrity": "sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q=="
+    },
+    "aws4fetch@1.0.20": {
+      "integrity": "sha512-/djoAN709iY65ETD6LKCtyyEI04XIBP5xVvfmNxsEP0uJB5tyaGBztSryRr4HqMStr9R06PisQE7m9zDTXKu6g=="
     },
     "baseline-browser-mapping@2.11.21": {
       "integrity": "sha512-uh8vpY/1/YyFkunIDFH/12p7/7VdPKA1hejMVEbdkEaWnUz0Hesvx5EbiU6XxjyHZIOju+ZMbQJkRh+es3/spQ==",
@@ -1898,7 +1959,7 @@
         "@noble/hashes",
         "better-call",
         "defu",
-        "jose",
+        "jose@6.3.0",
         "kysely",
         "nanostores",
         "pg",
@@ -2275,6 +2336,9 @@
     "heic-to@1.6.7": {
       "integrity": "sha512-GCPYNl86u6eZ7mr2aa+uQB+PrQOVKSBYfH8esovr8kh2c6EYQSDYIJ6uhXSmM2hPC8PdBVJ/Trn0jnfM9H9gvg=="
     },
+    "hono@4.13.24": {
+      "integrity": "sha512-p981GJXImXdtToFBi2P9SiopUeDDqGiFYj/J29F0bNw9QiiTS/pyU5MwA2VhJCOdg0BD9rCamVrxVSv23PxPeg=="
+    },
     "humanize-ms@1.2.1": {
       "integrity": "sha512-Fl70vYtsAFb/C06PTS9dZBo7ihau+Tu/DNCk/OyHhea07S+aeMWpFFkUaXRa8fI+ScZbEI8dfSxwY7gxZ9SAVQ==",
       "dependencies": [
@@ -2287,6 +2351,9 @@
     "jiti@2.7.0": {
       "integrity": "sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==",
       "bin": true
+    },
+    "jose@5.9.6": {
+      "integrity": "sha512-AMlnetc9+CV9asI19zHmrgS/WYsWUwCn2R7RzlbJWD7F9eWYUTGyBmU9o6PxngtLGOiDGPRu+Uc4fhKzbpteZQ=="
     },
     "jose@6.3.0": {
       "integrity": "sha512-LlJZRLi7aBKfJWPFaikQ28HrxWWDU6a0j6zW0L/N+4rpZ5zdTWuf6QlBwGlsJufZuh/rajqt1Hx4JIZ6LaSqFg=="
@@ -2968,6 +3035,7 @@
       "npm:@aws-sdk/client-s3@^3.1184.0",
       "npm:@aws-sdk/s3-request-presigner@^3.1184.0",
       "npm:@cloudflare/vite-plugin@^1.72.0",
+      "npm:@openauthjs/openauth@0.4.3",
       "npm:@pdf-lib/fontkit@1.1.1",
       "npm:@preact/signals@^2.11.4",
       "npm:@tailwindcss/vite@^4.3.5",
@@ -2976,8 +3044,10 @@
       "npm:@types/pg@8.23.1",
       "npm:@types/qrcode@^1.5.6",
       "npm:better-auth@1.7.29",
+      "npm:better-call@1.4.6",
       "npm:dejavu-fonts-ttf@2.37.3",
       "npm:heic-to@1.6.7",
+      "npm:jose@6.3.0",
       "npm:miniflare@5.20261201.0-beta",
       "npm:pdf-lib@1.17.1",
       "npm:pg@8.23.1",
@@ -2988,7 +3058,8 @@
       "npm:saxes@6.0.0",
       "npm:tailwindcss@^4.3.5",
       "npm:vite@^8.4.1",
-      "npm:wrangler@^4.171.0"
+      "npm:wrangler@^4.171.0",
+      "npm:zod@^4.5.4"
     ]
   }
 }

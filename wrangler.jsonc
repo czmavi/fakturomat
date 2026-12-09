@@ -11,7 +11,8 @@
     "crons": ["0 8,9 * * *"]
   },
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "redact_query_string": true
   },
   "limits": {
     "cpu_ms": 30000

@@ -1,5 +1,6 @@
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { resolve } from "node:path";
+import { mockIssuer } from "@/tests/caretsix_issuer.ts";
 import { hashPassword } from "better-auth/crypto";
 
 // Keep semicolons in quoted SQL and complete CREATE TRIGGER bodies together.
@@ -53,6 +54,8 @@ if (import.meta.main) {
   }
   const canary = "synthetic-collector-secret-not-for-client";
   const fioToken = "synthetic-fio-worker-test";
+  const sso = await mockIssuer();
+  const sensitive: string[] = [];
   let fioRequests = 0;
   const exported: number[] = [];
   const exceptionExport = Promise.withResolvers<void>();
@@ -62,6 +65,13 @@ if (import.meta.main) {
     unsafeTriggerHandlers: true,
     outboundService: async (request: Request) => {
       const url = new URL(request.url);
+      if (url.origin === "https://sso.caretsix.com") {
+        return sso.send(url, {
+          method: request.method,
+          headers: request.headers,
+          body: request.method === "POST" ? await request.text() : undefined,
+        });
+      }
       if (url.origin === "https://fioapi.fio.cz") {
         fioRequests++;
         const prefix = `/v1/rest/periods/${fioToken}/`;
@@ -100,7 +110,9 @@ if (import.meta.main) {
         request.headers.get("authorization") !== "Bearer " + canary ||
         request.headers.has("origin") || request.headers.has("cookie") ||
         request.headers.has("content-encoding") ||
-        spans.length !== 1 || raw.includes(canary) ||
+        spans.length !== 1 || raw.includes(canary) || sensitive.some((value) =>
+          raw.includes(value)
+        ) ||
         (status >= 400 && spans[0].status.code !== 2)
       ) invalidExport = true;
       if (
@@ -202,6 +214,66 @@ if (import.meta.main) {
         `Worker login page failed (${page.status}): ${html.slice(0, 1000)}`,
       );
     }
+    if (
+      !/<\/form>[\s\S]*<a[^>]*href="\/login\/sso"[^>]*>\s*Přihlásit přes SSO\s*<\/a>/
+        .test(html)
+    ) {
+      throw new Error("Missing independent SSO login link");
+    }
+    const startSso = await mf.dispatchFetch(
+      "https://fakturomat.test/login/sso",
+      { redirect: "manual" },
+    );
+    const target = new URL(startSso.headers.get("location")!);
+    if (
+      startSso.status !== 303 || target.origin !== "https://sso.caretsix.com" ||
+      target.searchParams.get("code_challenge_method") !== "S256" ||
+      !startSso.headers.get("set-cookie")?.includes("__Host-fakturomat.sso=")
+    ) {
+      throw new Error("Worker SSO redirect or browser transaction failed");
+    }
+    const tx = sso.authorize(target);
+    sensitive.push(tx.code);
+    const browser = startSso.headers.getSetCookie().find((c) =>
+      c.startsWith("__Host-fakturomat.sso=")
+    )!.split(";")[0];
+    const callback = await mf.dispatchFetch(
+      "https://fakturomat.test" + tx.path,
+      {
+        headers: { cookie: browser },
+        redirect: "manual",
+      },
+    );
+    const signed = callback.headers.getSetCookie().find((c) =>
+      c.includes(".session_token=")
+    );
+    if (callback.status !== 303 || !signed) {
+      throw new Error(
+        `Worker SSO callback failed (HTTP ${callback.status}, exchanges ${sso.control.exchanges}, role checks ${sso.control.roleChecks})`,
+      );
+    }
+    sensitive.push(sso.control.access, sso.control.refresh);
+    const ssoHeaders = { cookie: signed.split(";")[0] };
+    const adminPage = await mf.dispatchFetch("https://fakturomat.test/users", {
+      headers: ssoHeaders,
+      redirect: "manual",
+    });
+    if (adminPage.status !== 200) {
+      throw new Error("Worker SSO admin access failed");
+    }
+    await adminPage.body?.cancel();
+    sso.control.role.role = "user";
+    sso.control.expireAccess = true;
+    const demoted = await mf.dispatchFetch("https://fakturomat.test/users", {
+      headers: ssoHeaders,
+      redirect: "manual",
+    });
+    if (demoted.status !== 403 || sso.control.refreshes !== 1) {
+      throw new Error(
+        `Worker demotion check failed (HTTP ${demoted.status}, refreshes ${sso.control.refreshes})`,
+      );
+    }
+    await demoted.body?.cancel();
     const response = await mf.dispatchFetch(
       "https://fakturomat.test/api/auth/sign-in/email",
       {
@@ -259,7 +331,9 @@ if (import.meta.main) {
     const token = "a".repeat(43);
     const sessionCookies = response.headers.getSetCookie().map((value) =>
       value.split(";")[0]
-    ).filter((value) => !value.startsWith("fakturomat_csrf="));
+    ).filter((value) =>
+      !value.startsWith("fakturomat_csrf=")
+    );
     const requestCookie = sessionCookies.join("; ") +
       `; fakturomat_csrf=${token}`;
     const postBankForm = (path: string, fields: Record<string, string>) =>
@@ -740,7 +814,7 @@ if (import.meta.main) {
       );
     }
     console.log(
-      "Worker smoke passed: real workerd, D1 schema, scrypt login/session, SSR, invoice issuance with embedded fonts, authenticated PDF download, invoice deletion and number reuse, and conditional R2 writes.",
+      "Worker smoke passed: real workerd, D1 schema, scrypt and CaretSix SSO logins, live roles, SSR, invoice issuance with embedded fonts, authenticated PDF download, invoice deletion and number reuse, and conditional R2 writes.",
     );
   } finally {
     await mf.dispose();
