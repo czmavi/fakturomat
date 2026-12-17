@@ -5,10 +5,11 @@ import {
   recordHealthCheck,
 } from "@/services/request_telemetry.ts";
 
-export const HEALTH_TIMEOUT_MS = 3000;
+export const HEALTH_TIMEOUT_MS = 5000;
 
 export async function healthResponse(): Promise<Response> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let dbCheck: Promise<void> | undefined;
   const started = performance.now();
   const checks: HealthProbes = {
     DB: { status: "pending" },
@@ -30,34 +31,30 @@ export async function healthResponse(): Promise<Response> {
     }
   }
   try {
+    const { DB, DOCUMENTS, FILES } = runtime();
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        result = "timeout";
+        reject(new Error("Health timeout"));
+      }, HEALTH_TIMEOUT_MS);
+    });
+    dbCheck = probe("DB", async () => {
+      const { results, success, meta } = await DB.prepare(
+        "SELECT revision FROM _write_epoch WHERE id = 1",
+      ).all<{ revision: number }>();
+      checks.DB.meta = meta;
+      if (!success || !Number.isSafeInteger(results[0]?.revision)) {
+        throw new Error("Database is not ready");
+      }
+    });
     await Promise.race([
-      Promise.resolve().then(async () => {
-        const { DB, DOCUMENTS, FILES } = runtime();
-        await Promise.all([
-          probe(
-            "DB",
-            () =>
-              DB.prepare("SELECT revision FROM _write_epoch WHERE id = 1")
-                .first<{ revision: number }>().then((row) => {
-                  if (!row || !Number.isSafeInteger(row.revision)) {
-                    throw new Error("Database is not ready");
-                  }
-                }),
-          ),
-          // A missing probe object is normal. HEAD checks access without reading a body.
-          probe("DOCUMENTS", () => DOCUMENTS.head("__health_probe__")),
-          probe("FILES", () => FILES.head("__health_probe__")),
-        ]);
-      }),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => {
-            result = "timeout";
-            reject(new Error("Health timeout"));
-          },
-          HEALTH_TIMEOUT_MS,
-        );
-      }),
+      deadline,
+      Promise.all([
+        dbCheck,
+        // A missing probe object is normal. HEAD checks access without reading a body.
+        probe("DOCUMENTS", () => DOCUMENTS.head("__health_probe__")),
+        probe("FILES", () => FILES.head("__health_probe__")),
+      ]),
     ]);
     result = "ok";
     return response(true);
@@ -75,7 +72,7 @@ export async function healthResponse(): Promise<Response> {
     return response(false);
   } finally {
     clearTimeout(timer);
-    recordHealthCheck(result, checks);
+    recordHealthCheck(result, checks, dbCheck);
   }
 }
 

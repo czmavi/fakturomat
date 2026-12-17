@@ -136,7 +136,7 @@ try {
     value: "test-cookie",
     url: app,
   }]);
-  await page.goto(app + "/organizations/new?token=test-token");
+  await page.goto(app + "/organizations/new?token=test-token#private-fragment");
   assert.equal(sdkLoads, 1);
   assert.equal(
     await page.locator('script[src$="browser-v1.js"]').getAttribute(
@@ -155,6 +155,7 @@ try {
     "contact.ares.lookup",
     1,
   ]]);
+  assert.equal(received[0].attributes, undefined);
   lookupFails = true;
   await page.getByRole("button", { name: "Načíst údaje z ARES podle IČO" })
     .click();
@@ -188,6 +189,9 @@ try {
   ]);
   for (const s of received.slice(1)) {
     assert.equal(s.status.code, 2);
+    assert.deepEqual(s.attributes, [
+      { key: "url.path", value: { stringValue: "/organizations/new" } },
+    ]);
     assert.deepEqual(s.events.map((e) => [e.name, e.attributes]), [[
       "exception",
       [],

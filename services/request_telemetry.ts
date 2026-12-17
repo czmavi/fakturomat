@@ -1,31 +1,39 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { D1Result } from "@/config/runtime.ts";
 
 const endpoint = "https://controlpanel.caretsix.com/v1/traces";
+// Leave room for the rest of the span in the collector's payload budget.
+export const MAX_TRACE_PATH_LENGTH = 8192;
+// Reserve time for the final export within the Worker's 30 s waitUntil window.
+const DB_FOLLOWUP_MS = 25_000;
 type SpanAttribute = {
   key: string;
-  value: { stringValue: string } | { intValue: string };
+  value: { stringValue: string } | { intValue: string } | {
+    doubleValue: number;
+  };
 };
 export type HealthResult = "ok" | "timeout" | "dependency_error";
-export type HealthProbes = Record<"DB" | "DOCUMENTS" | "FILES", {
+interface HealthProbe {
   status: "pending" | "ok" | "error";
   startedAt?: number;
   finishedAt?: number;
-}>;
+}
+export interface HealthProbes {
+  DB: HealthProbe & { meta?: D1Result["meta"] };
+  DOCUMENTS: HealthProbe;
+  FILES: HealthProbe;
+}
 interface RequestTrace {
   exception: boolean;
   route?: string;
   healthAttributes?: SpanAttribute[];
+  pendingDb?: { done: Promise<void>; probe: HealthProbes["DB"]; start: number };
 }
 const current = new AsyncLocalStorage<RequestTrace>();
 
-export function recordHealthCheck(result: HealthResult, probes: HealthProbes) {
-  const state = current.getStore();
-  if (!state) return;
-  // Snapshot at the response deadline. An outstanding probe can still settle later.
+function probeAttributes(probes: Partial<HealthProbes>) {
   const now = performance.now();
-  const attributes: SpanAttribute[] = [
-    { key: "health.result", value: { stringValue: result } },
-  ];
+  const attributes: SpanAttribute[] = [];
   for (const [binding, probe] of Object.entries(probes)) {
     const prefix = "health." + binding.toLowerCase();
     attributes.push({
@@ -44,7 +52,56 @@ export function recordHealthCheck(result: HealthResult, probes: HealthProbes) {
       });
     }
   }
-  state.healthAttributes = attributes;
+  const meta = probes.DB?.meta;
+  const sqlMs = meta?.timings?.sql_duration_ms ?? meta?.duration;
+  if (typeof sqlMs === "number" && Number.isFinite(sqlMs) && sqlMs >= 0) {
+    attributes.push({
+      key: "health.db.sql_duration_ms",
+      value: { doubleValue: sqlMs },
+    });
+  }
+  const attempts = meta?.total_attempts;
+  if (
+    attempts !== undefined && Number.isSafeInteger(attempts) && attempts > 0
+  ) {
+    attributes.push({
+      key: "health.db.total_attempts",
+      value: { intValue: String(attempts) },
+    });
+  }
+  const colo = meta?.served_by_colo;
+  if (typeof colo === "string" && /^[A-Z]{3}$/.test(colo)) {
+    attributes.push({
+      key: "health.db.served_by_colo",
+      value: { stringValue: colo },
+    });
+  }
+  return attributes;
+}
+
+export function recordHealthCheck(
+  result: HealthResult,
+  probes: HealthProbes,
+  dbCheck?: Promise<void>,
+) {
+  const state = current.getStore();
+  if (!state) return;
+  // The HTTP span describes the decision at the deadline, even if D1 finishes later.
+  state.healthAttributes = [
+    { key: "health.result", value: { stringValue: result } },
+    ...probeAttributes(probes),
+  ];
+  const db = probes.DB;
+  if (
+    result === "timeout" && db.status === "pending" && dbCheck &&
+    db.startedAt !== undefined
+  ) {
+    state.pendingDb = {
+      done: dbCheck,
+      probe: db,
+      start: Date.now() - Math.round(performance.now() - db.startedAt),
+    };
+  }
 }
 
 // Pass only Fresh's registered route pattern, never the request pathname.
@@ -75,32 +132,35 @@ export function recordRequestException() {
 }
 
 // No cross-request queue: Workers I/O belongs to the originating request.
-// Send one bounded span, never a raw request target, arbitrary method, error text, stack or headers.
+// Send only the pathname from the request target, excluding its query and fragment.
 export function createHttpTracer(send: typeof fetch = fetch) {
   let times: number[] = [], blockedUntil = 0;
-  async function exportSpan(
+  async function exportTrace(
     key: string,
     method: string,
     start: number,
     status: number | undefined,
-    { exception, route, healthAttributes }: RequestTrace,
+    { exception, route, healthAttributes, pendingDb }: RequestTrace,
     request: Request,
   ) {
-    const now = Date.now();
-    if (now < blockedUntil) return;
-    times = times.filter((time) => time > now - 60000);
-    if (times.length >= 2000) return;
-    times.push(now);
-    const end = nano(Math.max(start, now));
+    const end = nano(Math.max(start, Date.now()));
+    const url = new URL(request.url);
+    const failed = exception || (status !== undefined && status >= 400);
     const attributes: SpanAttribute[] = [
       { key: "http.request.method", value: { stringValue: method } },
     ];
+    if (failed) {
+      attributes.push({
+        key: "url.path",
+        value: { stringValue: url.pathname.slice(0, MAX_TRACE_PATH_LENGTH) },
+      });
+    }
     if (route) {
       attributes.push(
         { key: "http.route", value: { stringValue: route } },
         {
           key: "url.full",
-          value: { stringValue: new URL(request.url).origin + route },
+          value: { stringValue: url.origin + route },
         },
       );
     }
@@ -119,9 +179,7 @@ export function createHttpTracer(send: typeof fetch = fetch) {
       startTimeUnixNano: nano(start),
       endTimeUnixNano: end,
       attributes,
-      status: {
-        code: exception || (status !== undefined && status >= 400) ? 2 : 0,
-      },
+      status: { code: failed ? 2 : 0 },
       events: exception
         ? [{
           name: "exception",
@@ -133,6 +191,49 @@ export function createHttpTracer(send: typeof fetch = fetch) {
         }]
         : [],
     };
+    const root = sendSpan(key, span);
+    if (!pendingDb) return root;
+    // Keep observing the original query even if the HTTP span export fails.
+    await Promise.allSettled([root, exportLateDb(key, span, pendingDb)]);
+  }
+
+  async function exportLateDb(
+    key: string,
+    parent: { traceId: string; spanId: string },
+    { done, probe, start }: NonNullable<RequestTrace["pendingDb"]>,
+  ) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        done,
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, DB_FOLLOWUP_MS);
+        }),
+      ]);
+    } catch {
+      // The probe already recorded a sanitized error status.
+    } finally {
+      clearTimeout(timer);
+    }
+    await sendSpan(key, {
+      traceId: parent.traceId,
+      parentSpanId: parent.spanId,
+      spanId: id(8),
+      name: "health.db.after_timeout",
+      kind: 3,
+      startTimeUnixNano: nano(start),
+      endTimeUnixNano: nano(Math.max(start, Date.now())),
+      attributes: probeAttributes({ DB: probe }),
+      status: { code: probe.status === "ok" ? 1 : 2 },
+    });
+  }
+
+  async function sendSpan(key: string, span: object) {
+    const now = Date.now();
+    if (now < blockedUntil) return;
+    times = times.filter((time) => time > now - 60000);
+    if (times.length >= 2000) return;
+    times.push(now);
     const response = await send(endpoint, {
       method: "POST",
       redirect: "manual",
@@ -179,7 +280,7 @@ export function createHttpTracer(send: typeof fetch = fetch) {
     } finally {
       const method = methods.has(request.method) ? request.method : "_OTHER";
       ctx.waitUntil(
-        exportSpan(key, method, start, status, state, request).catch(() => {}),
+        exportTrace(key, method, start, status, state, request).catch(() => {}),
       );
     }
   };
