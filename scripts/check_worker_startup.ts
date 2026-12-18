@@ -126,6 +126,12 @@ if (import.meta.main) {
         if (dbStatus !== (status === 503 ? "error" : "ok")) {
           invalidExport = true;
         }
+        if (status === 200) {
+          const sqlMs = spans[0].attributes.find((a: { key: string }) =>
+            a.key === "health.db.sql_duration_ms"
+          )?.value.doubleValue;
+          if (!Number.isFinite(sqlMs) || sqlMs < 0) invalidExport = true;
+        }
         exportedHealth.push(status);
       }
       // Exporter is unavailable for the entire application smoke test.

@@ -1,4 +1,5 @@
 import { App, csrf } from "fresh";
+import { mock } from "node:test";
 import type { State } from "@/utils.ts";
 import { withRuntime } from "@/config/runtime.ts";
 import { createHttpTracer } from "@/services/request_telemetry.ts";
@@ -37,31 +38,37 @@ async function check(response: Response, status: number) {
       JSON.stringify({ status: status === 200 ? "ok" : "error" }),
   );
 }
-async function tracedHealth(
-  env: ReturnType<typeof testRuntime>,
-  status: number,
-) {
-  let body = "";
+function startHealthTrace(env: ReturnType<typeof testRuntime>) {
+  const bodies: string[] = [];
   const trace = createHttpTracer((_url, init) => {
-    body = String(init?.body);
+    bodies.push(String(init?.body));
     return Promise.resolve(new Response(null, { status: 204 }));
   });
   const pending: Promise<void>[] = [];
   const request = new Request("https://fakturomat.test/health");
-  await check(
-    await trace(request, "test-key", {
-      waitUntil: (p) => pending.push(p),
-    }, () => withRuntime(env, healthResponse)),
-    status,
-  );
-  await Promise.all(pending);
+  const response = trace(request, "test-key", {
+    waitUntil: (p) => pending.push(p),
+  }, () => withRuntime(env, healthResponse));
+  return { response, pending, bodies };
+}
+function readHealthSpan(body: string) {
   assert(!body.includes("secret infrastructure detail"));
   const span = JSON.parse(body).resourceSpans[0].scopeSpans[0].spans[0];
-  const attrs: Record<string, string> = {};
+  const attrs: Record<string, string | number> = {};
   for (const { key, value } of span.attributes) {
-    attrs[key] = value.stringValue ?? value.intValue;
+    attrs[key] = value.stringValue ?? value.intValue ?? value.doubleValue;
   }
-  return attrs;
+  return { span, attrs };
+}
+async function tracedHealth(
+  env: ReturnType<typeof testRuntime>,
+  status: number,
+) {
+  const { response, pending, bodies } = startHealthTrace(env);
+  await check(await response, status);
+  await Promise.all(pending);
+  assert(bodies.length === 1);
+  return readHealthSpan(bodies[0]).attrs;
 }
 Deno.test("GET /health is public, uncached, ignores cookies and does not write", async () => {
   const env = testRuntime();
@@ -120,10 +127,10 @@ Deno.test("health rejects an uninitialized schema", async () => {
     env.DB.sqlite.close();
   }
 });
-Deno.test("health tolerates a dependency taking longer than one second", async () => {
+Deno.test("health allows a dependency to take more than three seconds", async () => {
   const env = testRuntime();
   env.FILES.head = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await new Promise((resolve) => setTimeout(resolve, 3100));
     return null;
   };
   try {
@@ -133,11 +140,76 @@ Deno.test("health tolerates a dependency taking longer than one second", async (
       assert(attrs[`health.${binding}.status`] === "ok");
       assert(Number(attrs[`health.${binding}.duration_ms`]) >= 0);
     }
-    assert(Number(attrs["health.files.duration_ms"]) >= 1000);
+    assert(Number(attrs["health.files.duration_ms"]) >= 3000);
   } finally {
     env.DB.sqlite.close();
   }
 });
+for (const outcome of ["ok", "error", "pending"] as const) {
+  Deno.test(`health keeps the 503 and reports the late D1 result (${outcome}) in the same trace`, async () => {
+    const env = testRuntime();
+    const release = Promise.withResolvers<void>();
+    let queries = 0;
+    const prepare = env.DB.prepare.bind(env.DB);
+    env.DB.prepare = (sql) => {
+      const statement = prepare(sql);
+      const all = statement.all;
+      statement.all = async <T>() => {
+        queries++;
+        await release.promise;
+        const result = await all<T>();
+        result.meta = {
+          timings: { sql_duration_ms: 0.125 },
+          duration: 1,
+          total_attempts: 2,
+          served_by_colo: "PRG",
+        };
+        return result;
+      };
+      return statement;
+    };
+    mock.timers.enable({ apis: ["setTimeout", "Date"], now: 100_000 });
+    try {
+      mock.method(performance, "now", () => Date.now() - 100_000);
+      const { response, pending, bodies } = startHealthTrace(env);
+      mock.timers.tick(5000);
+      await check(await response, 503);
+      assert(pending.length === 1 && bodies.length === 1);
+      const root = readHealthSpan(bodies[0]);
+      assert(root.attrs["health.result"] === "timeout");
+      assert(root.attrs["health.db.status"] === "pending");
+      assert(root.attrs["health.db.duration_ms"] === "5000");
+      assert(root.attrs["health.db.sql_duration_ms"] === undefined);
+      mock.timers.tick(outcome === "pending" ? 25_000 : 400);
+      if (outcome === "ok") release.resolve();
+      if (outcome === "error") {
+        release.reject(new Error("secret infrastructure detail"));
+      }
+      await Promise.all(pending);
+      assert(queries === 1);
+      const late = readHealthSpan(bodies[1]);
+      assert(late.span.traceId === root.span.traceId);
+      assert(late.span.parentSpanId === root.span.spanId);
+      assert(late.span.spanId !== root.span.spanId);
+      assert(late.span.name === "health.db.after_timeout");
+      assert(late.span.status.code === (outcome === "ok" ? 1 : 2));
+      assert(late.attrs["health.db.status"] === outcome);
+      assert(
+        late.attrs["health.db.duration_ms"] ===
+          (outcome === "pending" ? "30000" : "5400"),
+      );
+      if (outcome === "ok") {
+        assert(late.attrs["health.db.sql_duration_ms"] === 0.125);
+        assert(late.attrs["health.db.total_attempts"] === "2");
+        assert(late.attrs["health.db.served_by_colo"] === "PRG");
+      }
+    } finally {
+      mock.restoreAll();
+      mock.timers.reset();
+      env.DB.sqlite.close();
+    }
+  });
+}
 Deno.test("health logs the failed binding without sensitive error details", async () => {
   const env = testRuntime();
   const logs: unknown[][] = [];

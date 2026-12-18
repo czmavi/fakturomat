@@ -3,7 +3,13 @@ import { AsyncLocalStorage } from "node:async_hooks";
 export interface D1Result<T = Record<string, unknown>> {
   results: T[];
   success: boolean;
-  meta: { changes?: number };
+  meta: {
+    changes?: number;
+    duration?: number;
+    timings?: { sql_duration_ms?: number };
+    total_attempts?: number;
+    served_by_colo?: string;
+  };
 }
 export interface D1Statement {
   bind(...values: unknown[]): D1Statement;

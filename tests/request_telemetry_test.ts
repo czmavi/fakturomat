@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import {
   createHttpTracer,
+  MAX_TRACE_PATH_LENGTH,
   recordRequestException,
   recordRequestRoute,
 } from "@/services/request_telemetry.ts";
@@ -31,7 +32,8 @@ Deno.test("OTLP mock receives bounded sanitized success, failure and exception s
       },
     };
   const req = new Request(
-    "https://example.test/" + sensitive + "?token=hidden",
+    "https://example.test/documents/sample%20file.pdf?email=" + sensitive +
+      "&token=hidden",
     { method: "POST", headers: { cookie: secret }, body: sensitive },
   );
   const response = new Response(sensitive, { status: 201 });
@@ -69,13 +71,20 @@ Deno.test("OTLP mock receives bounded sanitized success, failure and exception s
     return spans[0];
   });
   assert.deepEqual(spans.map((s) => s.status.code), [0, 2, 2, 2]);
+  for (const span of spans) {
+    assert.equal(
+      span.attributes.find((a: { key: string }) => a.key === "url.path")?.value
+        .stringValue,
+      span.status.code === 2 ? "/documents/sample%20file.pdf" : undefined,
+    );
+  }
   assert.deepEqual(
     spans.map((s) => s.events.map((e: { name: string }) => e.name)),
     [[], [], ["exception"], ["exception"]],
   );
 });
 
-Deno.test("Fresh route appears in sanitized request URL even on error; unmatched paths stay private", async () => {
+Deno.test("Only failed HTTP spans include the requested path for matched and unmatched Fresh routes", async () => {
   const { App } = await import("fresh");
   const app = new App();
   app.use((ctx) => {
@@ -101,9 +110,10 @@ Deno.test("Fresh route appears in sanitized request URL even on error; unmatched
   const pending: Promise<void>[] = [];
   for (
     const path of [
-      "/o/private-org/invoices/private-id",
-      "/private@example.test",
+      "/o/sample-org/invoices/sample-id",
+      "/missing/page.html",
       "/health",
+      "/" + "a".repeat(MAX_TRACE_PATH_LENGTH),
     ]
   ) {
     const req = new Request(
@@ -120,6 +130,7 @@ Deno.test("Fresh route appears in sanitized request URL even on error; unmatched
     "GET /o/:org/invoices/:invoice",
     "GET",
     "GET /health",
+    "GET",
   ]);
   const attr = (i: number, key: string) =>
     spans[i].attributes.find((a) => a.key === key)?.value.stringValue;
@@ -130,4 +141,12 @@ Deno.test("Fresh route appears in sanitized request URL even on error; unmatched
   );
   assert.equal(attr(1, "url.full"), undefined);
   assert.equal(attr(2, "url.full"), "https://example.test/health");
+  assert.equal(attr(0, "url.path"), "/o/sample-org/invoices/sample-id");
+  assert.equal(attr(1, "url.path"), "/missing/page.html");
+  assert.equal(attr(1, "http.route"), undefined);
+  assert.equal(attr(2, "url.path"), undefined);
+  assert.equal(
+    attr(3, "url.path"),
+    "/" + "a".repeat(MAX_TRACE_PATH_LENGTH - 1),
+  );
 });

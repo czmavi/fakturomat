@@ -159,13 +159,12 @@ Každý požadavek čte jediný záznam `_write_epoch` v D1 (ověří i iniciali
 schématu) a souběžně provádí R2 HEAD pro klíč `__health_probe__` v bucketech
 DOCUMENTS a FILES. Objekt nemusí existovat; chybějící objekt je zdravý výsledek.
 Kontroly nic nezapisují, nestahují soubory, negenerují PDF a nevolají banku ani
-OpenAI. Společný limit odpovědi je 3 sekundy. D1/R2 bindingy nepřijímají
-AbortSignal; při timeoutu odpověď skončí 503, rozběhnuté read-only operace se
-mohou dokončit na pozadí. Kontrola čtení nepotvrzuje schopnost zapisovat. Při
-selhání Worker loguje důvod (`timeout` nebo `dependency_error`), uplynulý čas a
-stav každého bindingu (`pending`, `ok`, `error`), bez původních chybových zpráv
-či citlivých údajů. Timeout externího monitoru nastavte nad 3 sekundy
-(doporučeně alespoň 5 sekund).
+OpenAI. Společný limit odpovědi je 5 sekund. Při jeho vypršení vrátí Worker
+HTTP 503. D1 a R2 mohou rozběhnuté operace dokončit na pozadí. Kontrola čtení
+nepotvrzuje schopnost zapisovat. Při selhání Worker loguje důvod (`timeout` nebo
+`dependency_error`), uplynulý čas a stav každého bindingu (`pending`, `ok`,
+`error`), bez původních chybových zpráv či citlivých údajů. Pro externí monitor
+doporučujeme timeout 10 sekund.
 
 V **Fakturomat → Traces** otevřete serverový span `GET /health`. Atribut
 `health.result` má hodnotu `ok`, `timeout` nebo `dependency_error`. Pro každý
@@ -177,12 +176,24 @@ mohou být při vrácení odpovědi ještě `pending` a jejich doba měření ko
 okamžiku odpovědi. Stav `not_started` označuje kontrolu, která se vůbec
 nespustila.
 
+`health.db.duration_ms` měří celé volání D1 z pohledu Workeru. Když D1 vrátí
+metadata, `health.db.sql_duration_ms` udává čas samotného SQL včetně zlomků
+milisekundy, `health.db.total_attempts` počet pokusů včetně prvního a
+`health.db.served_by_colo` kód datacentra, které dotaz zpracovalo.
+
+Pokud je D1 při timeoutu stále ve stavu `pending`, Worker přes `ctx.waitUntil()`
+sleduje původní dotaz dalších nejvýše 25 sekund. Ve stejné trace pak najdete
+podřízený span `health.db.after_timeout` s celkovou dobou od zahájení dotazu,
+dostupnými metadaty a výsledkem `ok` nebo `error`. Stav `pending` v tomto spanu
+znamená, že dotaz nedoběhl ani v prodlouženém intervalu. Původní HTTP span
+zachycuje stav při vrácení 503.
+
 Nasazení: `deno task deploy`; nejsou potřeba nové secrets ani DB migrace. V
 CaretSix Control nastavte výše uvedenou HTTPS URL, metodu GET a očekávaný
 status 200. Ověřte bez cookies a bez následování přesměrování:
 
 ```sh
-curl -i --max-time 5 https://fakturomat.caretsix.com/health
+curl -i --max-time 10 https://fakturomat.caretsix.com/health
 ```
 
 Pokud je před aplikací Cloudflare Access, přidejte veřejnou výjimku pouze pro
@@ -206,15 +217,19 @@ výchozí `is_admin = 0` a zakládají se přes `/users`.
 
 Produkční backend je Cloudflare Worker (`server.js` → Fresh); Deno slouží pro
 vývoj a build. Ve Workeru se export dokončuje přes `ctx.waitUntil()`. Chybějící
-secret vypne pouze serverové traces. Exportuje se jeden malý OTLP/HTTP JSON span
-na požadavek obsloužený Workerem. Statické soubory vydané přímo Cloudflare
+secret vypne pouze serverové traces. Worker exportuje jeden HTTP span na
+požadavek ve formátu OTLP/HTTP JSON a při timeoutu s rozběhnutým dotazem D1
+navíc podřízený span popsaný výše. Statické soubory vydané přímo Cloudflare
 Assets tímto vstupem neprocházejí. Span obsahuje metodu, stav a trvání; při
 výjimce event bez původní zprávy či stacku. U rozpoznaných tras obsahuje název
 spanu metodu a šablonu Fresh (`http.route`). V atributu `url.full` je origin a
-tato šablona; hodnoty parametrů, query, fragment, těla ani hlavičky se
-neposílají. Bez shody s trasou URL vynecháváme. Export se neopakuje, má timeout
-3 s; lokální limit je 2 000 spanů/min na izolát, společný limit napříč izoláty
-vynucuje Control (429).
+tato šablona. Jen při selhání se přidá atribut `url.path`. U serverových
+požadavků s HTTP 4xx, 5xx nebo výjimkou obsahuje skutečnou cestu požadavku
+včetně hodnot parametrů v cestě. U selhaných prohlížečových operací a výjimek
+obsahuje cestu otevřené stránky. Oba zdroje ukládají prvních 8 192 znaků cesty a
+vynechávají query, fragment, těla a hlavičky. Export ze serveru se neopakuje, má
+timeout 3 s; lokální limit je 2 000 spanů/min na izolát, společný limit napříč
+izoláty vynucuje Control (429).
 
 1. V CaretSix Control otevřete **Fakturomat → Traces**. Použijte serverový klíč
    této aplikace; pokud ho nemá, vygenerujte ho. Rotace zneplatní starý klíč.

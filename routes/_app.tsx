@@ -1,4 +1,5 @@
 import { define } from "../utils.ts";
+import { MAX_TRACE_PATH_LENGTH } from "@/services/request_telemetry.ts";
 
 export default define.page(function App({ Component }) {
   return (
@@ -10,13 +11,17 @@ export default define.page(function App({ Component }) {
             before the browser SDK captures even its first exception. */
         }
         <script
-          // deno-lint-ignore react-no-danger -- static bootstrap, no interpolated data
+          // deno-lint-ignore react-no-danger -- static bootstrap with a numeric size limit
           dangerouslySetInnerHTML={{
             __html: `window.CaretSixControlConfig = {
           serviceName: "fakturomat-browser",
           beforeSend(span) {
             if (!["browser.exception", "contact.ares.lookup"].includes(span.name)) return null;
-            delete span.attributes;
+            if (span.status?.code === 2 || span.events?.some(event => event.name === "exception")) {
+              span.attributes = [{ key: "url.path", value: { stringValue: window.location.pathname.slice(0, ${MAX_TRACE_PATH_LENGTH}) } }];
+            } else {
+              delete span.attributes;
+            }
             for (const event of span.events || []) event.attributes = [];
             return span;
           }
