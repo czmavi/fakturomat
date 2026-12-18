@@ -9,6 +9,7 @@
 
 # Fresh build directory
 _fresh/
+.cloudflare/
 # npm + other dependencies
 node_modules/
 vendor/
