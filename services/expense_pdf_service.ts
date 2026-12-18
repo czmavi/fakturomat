@@ -512,17 +512,19 @@ export class ExpensePdfService {
     }
     let raw: unknown;
     try {
-      const result = await response.json();
-      if (result.status !== "completed") throw new Error("Incomplete response");
-      const texts = result.output?.filter((item: { type: string }) =>
-        item.type === "message"
-      )
-        .flatMap((item: { content: { type: string; text?: string }[] }) =>
-          item.content
-        )
-        .filter((item: { type: string }) => item.type === "output_text");
-      if (texts?.length !== 1) throw new Error("Missing output");
-      raw = JSON.parse(texts[0].text);
+      const result = record(await response.json());
+      if (result.status !== "completed" || !Array.isArray(result.output)) {
+        throw new Error("Incomplete response");
+      }
+      const texts = result.output.map(record)
+        .filter((item) => item.type === "message")
+        .flatMap((item) => {
+          if (!Array.isArray(item.content)) throw new Error("Invalid message");
+          return item.content.map(record);
+        })
+        .filter((item) => item.type === "output_text");
+      if (texts.length !== 1) throw new Error("Missing output");
+      raw = JSON.parse(string(texts[0].text));
     } catch {
       throw new ExpensePdfError(
         "OpenAI nevrátilo úplné údaje faktury. Zkuste jiný soubor nebo zadejte náklad ručně.",

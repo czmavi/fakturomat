@@ -1,4 +1,5 @@
 import type { ItemTotalCheck } from "@/services/expense_import_validation.ts";
+import type { ExpenseExtraction } from "@/routes/o/[organizationId]/expenses/extract.ts";
 import {
   assignInvoiceFile,
   prepareInvoiceFile,
@@ -127,10 +128,11 @@ export default function ExpensePdfImport(
           "Server nemohl fakturu zpracovat. Zkuste to znovu nebo soubor odeberte a vyplňte náklad ručně.",
         );
       }
-      const result = await response.json();
       if (!response.ok) {
-        throw new Error(result.error ?? "Doklad se nepodařilo zpracovat.");
+        const { error }: { error?: string } = await response.json();
+        throw new Error(error ?? "Doklad se nepodařilo zpracovat.");
       }
+      const result: ExpenseExtraction = await response.json();
       setValues(
         mergeExpenseExtraction(
           current,
@@ -148,9 +150,7 @@ export default function ExpensePdfImport(
       if (Array.isArray(result.contacts)) {
         setContacts((previous) => [
           ...previous.filter((contact) =>
-            !result.contacts.some((fresh: { id: string }) =>
-              fresh.id === contact.id
-            )
+            !result.contacts.some((fresh) => fresh.id === contact.id)
           ),
           ...result.contacts,
         ]);
