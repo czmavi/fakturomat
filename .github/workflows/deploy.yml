@@ -32,15 +32,17 @@ jobs:
       - name: Classify dependency updates
         id: policy
         env:
+          PR_COMMITS: ${{ github.event.pull_request.commits }}
           UPDATES: ${{ steps.metadata.outputs.updated-dependencies-json }}
         run: |
           set -euo pipefail
-          eligible=$(jq -r 'type == "array" and length > 0 and
+          # The merge workflow verifies a single signed Dependabot commit.
+          eligible=$(jq -r 'env.PR_COMMITS == "1" and type == "array" and length > 0 and
             all(.[]; .updateType == "version-update:semver-minor" or
                      .updateType == "version-update:semver-patch")' <<< "${UPDATES:-[]}")
           echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
           if [[ "$eligible" != true ]]; then
-            echo "Manual review required for major or unclassified updates." >> "$GITHUB_STEP_SUMMARY"
+            echo "Manual review required for major or unclassified updates or PRs with additional commits." >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Eligible minor or patch update
         if: steps.policy.outputs.eligible == 'true'
