@@ -146,10 +146,13 @@ deno task build
 deno run -A npm:wrangler deploy
 ```
 
-Vite vytváří finální Worker konfiguraci v `_fresh/server/wrangler.json`;
-Wrangler ji vybírá přes generovaný `.wrangler/deploy/config.json`. Zdrojový
-entrypoint `server.js` používá virtuální Fresh entrypoint, takže build
-nevyžaduje výstup předchozího Deno sestavení.
+Nastavení Workeru upravujte ve `wrangler.jsonc`. Soubor `cloudflare.config.ts` z
+něj načítá vstupní soubor a parametry kompatibility pro Cloudflare Vite
+plugin 2. Po sestavení Vite zkopíruje výstup z `.cloudflare/` do `_fresh/` a
+vytvoří `_fresh/server/wrangler.json` se stejnými vazbami na D1 a R2. Wrangler
+ho vybírá přes generovaný `.wrangler/deploy/config.json`. Zdrojový entrypoint
+`server.js` používá virtuální Fresh entrypoint, takže build nevyžaduje výstup
+předchozího Deno sestavení.
 
 Připojte vlastní doménu v Cloudflare Workers → Settings → Domains & Routes. Před
 změnou DNS si uložte původní routing. Pro autentizované stránky, API a chráněné

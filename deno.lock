@@ -35,15 +35,16 @@
     "npm:@aws-sdk/s3-request-presigner@^3.1189.0": "3.1192.0",
     "npm:@babel/core@^7.28.0": "7.29.7",
     "npm:@babel/preset-react@^7.27.1": "7.29.7_@babel+core@7.29.7",
-    "npm:@cloudflare/vite-plugin@^1.72.0": "1.72.1_vite@8.4.4__@types+node@26.6.12__esbuild@0.25.12_wrangler@4.171.0_@types+node@26.6.12_esbuild@0.25.12",
+    "npm:@cloudflare/config@1.2.0": "1.2.0",
+    "npm:@cloudflare/vite-plugin@^2.0.3": "2.1.1_vite@8.4.4_esbuild@0.25.12",
     "npm:@openauthjs/openauth@0.4.3": "0.4.3_arctic@2.3.4_hono@4.13.24",
     "npm:@opentelemetry/api@^1.9.0": "1.9.1",
     "npm:@pdf-lib/fontkit@1.1.1": "1.1.1",
-    "npm:@preact/signals@^2.12.0": "2.12.0_preact@11.3.0__preact-render-to-string@6.8.3_preact-render-to-string@6.8.3__preact@11.3.0",
-    "npm:@preact/signals@^2.5.1": "2.12.0_preact@11.3.0__preact-render-to-string@6.8.3_preact-render-to-string@6.8.3__preact@11.3.0",
-    "npm:@prefresh/vite@^2.4.8": "2.4.12_preact@11.3.0__preact-render-to-string@6.8.3_vite@8.4.4__@types+node@26.6.12__esbuild@0.25.12_@types+node@26.6.12_esbuild@0.25.12",
+    "npm:@preact/signals@^2.12.0": "2.12.0_preact@11.3.0_preact-render-to-string@6.8.3__preact@11.3.0",
+    "npm:@preact/signals@^2.5.1": "2.12.0_preact@11.3.0_preact-render-to-string@6.8.3__preact@11.3.0",
+    "npm:@prefresh/vite@^2.4.8": "2.4.12_preact@11.3.0_vite@8.4.4_@types+node@26.6.12_esbuild@0.25.12",
     "npm:@remix-run/node-fetch-server@0.12": "0.12.0",
-    "npm:@tailwindcss/vite@^4.3.5": "4.3.5_vite@8.4.4__@types+node@26.6.12__esbuild@0.25.12_@types+node@26.6.12_esbuild@0.25.12",
+    "npm:@tailwindcss/vite@^4.3.5": "4.3.5_vite@8.4.4_@types+node@26.6.12_esbuild@0.25.12",
     "npm:@types/babel__core@^7.20.5": "7.20.5",
     "npm:@types/node@26.6.12": "26.6.12",
     "npm:@types/pg@8.23.1": "8.23.1",
@@ -594,7 +595,7 @@
         "@babel/helper-validator-identifier"
       ]
     },
-    "@better-auth/core@1.7.30_@better-auth+utils@0.5.2_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
+    "@better-auth/core@1.7.30_@better-auth+utils@0.5.2_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
       "integrity": "sha512-Pt9k3Ovf23BTkBIJWmcC0DQtnE+5tkL6Tw5mIRCBQcd3qEos+Bfac23FYYlRM+vN3h8T3Fk6vuAuUGdInPNV/w==",
       "dependencies": [
         "@better-fetch/fetch",
@@ -609,13 +610,13 @@
         "@opentelemetry/api"
       ]
     },
-    "@better-auth/drizzle-adapter@1.7.30_@better-auth+core@1.7.30__@better-auth+utils@0.5.2__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6___zod@4.6.7__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.2_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
+    "@better-auth/drizzle-adapter@1.7.30_@better-auth+core@1.7.30__@better-auth+utils@0.5.2__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.2_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
       "integrity": "sha512-aj59o3KfdnzlgFpoCEg0cgLTCqxq0o5i9YGhjMb4d9csvCCxmIzO/4KA22d+qYtk4bFraFE4nscRQg1pcKbtWA==",
       "dependencies": [
         "@better-auth/core"
       ]
     },
-    "@better-auth/kysely-adapter@1.7.30_@better-auth+core@1.7.30__@better-auth+utils@0.5.2__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6___zod@4.6.7__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.2_kysely@0.29.9_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_nanostores@1.5.5": {
+    "@better-auth/kysely-adapter@1.7.30_@better-auth+core@1.7.30__@better-auth+utils@0.5.2__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.2_kysely@0.29.9_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_nanostores@1.5.5": {
       "integrity": "sha512-Nu/wJ0cWyzm6XNwlEJnyS8JkabwDGz5QAdXsxYcN3pUWZYYSLYI5pmeVpn32DS+0NTieachiaHYHNTQk9SjaMA==",
       "dependencies": [
         "@better-auth/core",
@@ -625,25 +626,25 @@
         "kysely"
       ]
     },
-    "@better-auth/memory-adapter@1.7.30_@better-auth+core@1.7.30__@better-auth+utils@0.5.2__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6___zod@4.6.7__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.2_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
+    "@better-auth/memory-adapter@1.7.30_@better-auth+core@1.7.30__@better-auth+utils@0.5.2__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.2_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
       "integrity": "sha512-0I1KKw0nISSo0W8lwMPdZf8dv13vQ1AKlwpwoB+1L6UOBG5YjXjD1blePFNB9KGYDQ+FqS1Xt9xHIG5QtrbcUg==",
       "dependencies": [
         "@better-auth/core"
       ]
     },
-    "@better-auth/mongo-adapter@1.7.30_@better-auth+core@1.7.30__@better-auth+utils@0.5.2__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6___zod@4.6.7__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.2_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
+    "@better-auth/mongo-adapter@1.7.30_@better-auth+core@1.7.30__@better-auth+utils@0.5.2__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.2_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
       "integrity": "sha512-ShSBIT0PtmjMql4HWtGB/QhwE16eF9fRb3bqXz7gCf5nHIh1Qd5Vq+NotMiHWP7m8Mdqy67ftUHcw2bi69MQ6w==",
       "dependencies": [
         "@better-auth/core"
       ]
     },
-    "@better-auth/prisma-adapter@1.7.30_@better-auth+core@1.7.30__@better-auth+utils@0.5.2__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6___zod@4.6.7__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.2_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
+    "@better-auth/prisma-adapter@1.7.30_@better-auth+core@1.7.30__@better-auth+utils@0.5.2__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.2_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
       "integrity": "sha512-PwdWdJrhe51dH5SX1h0LvLVMao9IXEfeXhGGCGmEk9cOTC9wCUT/N16xditxFDSnehkFIJoeyoy3dj3HFu2FwQ==",
       "dependencies": [
         "@better-auth/core"
       ]
     },
-    "@better-auth/telemetry@1.7.30_@better-auth+core@1.7.30__@better-auth+utils@0.5.2__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6___zod@4.6.7__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.2_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6__zod@4.6.7_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
+    "@better-auth/telemetry@1.7.30_@better-auth+core@1.7.30__@better-auth+utils@0.5.2__@better-fetch+fetch@1.3.3__@opentelemetry+api@1.9.1__better-call@1.4.6__jose@6.3.0__kysely@0.29.9__nanostores@1.5.5_@better-auth+utils@0.5.2_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.9.1_better-call@1.4.6_jose@6.3.0_kysely@0.29.9_nanostores@1.5.5": {
       "integrity": "sha512-lTHM9/lDjzJ8qXgYH6TxcrPJ0yPKOZuQxFwNjTt7aaKi6iv4yP7szc/tHycswieg+ePhiSjBkqmzJLI5QbGllA==",
       "dependencies": [
         "@better-auth/core",
@@ -671,17 +672,26 @@
     "@better-fetch/fetch@1.3.3": {
       "integrity": "sha512-U6SlDt/GUWtK2JAxS/NhdoYTEim+EL1G5byz2TUj83KjLZBUpYzb5SmX0aXaCnbGkAjFKnV/o/0+cyXMbEcqqg=="
     },
+    "@cloudflare/build-output-utils@1.0.3": {
+      "integrity": "sha512-TuRPmLu2D9aVwgla6i1piOjbtLn6Za/U84km4Gw+9AV7VKlZ3PNSehEUtt/WTmmLg2ZbjVXYC+bjNkjA5NYXqg==",
+      "dependencies": [
+        "@cloudflare/config"
+      ]
+    },
+    "@cloudflare/config@1.2.0": {
+      "integrity": "sha512-C4pVwVn73DQugjS6fd+KK03MifuATbxaUoVrdrRCVyoK2FGjC1OYvqS35Q5HmtXSDWVBn38ZlcXWFkXqZk5wVQ==",
+      "dependencies": [
+        "zod@4.6.6"
+      ]
+    },
     "@cloudflare/kv-asset-handler@0.5.1": {
       "integrity": "sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww=="
     },
-    "@cloudflare/unenv-preset@2.16.2_unenv@2.0.0-rc.24_workerd@1.20261201.1": {
-      "integrity": "sha512-JBP1+Z7ZSNG/d4mRP+y8VC5dka3tZVMLEZRvS+rzQ4DGV1EoxRFQckcJTTkXbHSQiTj0DtNI01Zwb/V2fX0mvQ==",
+    "@cloudflare/runtime-types@1.0.5": {
+      "integrity": "sha512-RQBGoicWhadtEGKLTlmm+TCQHqh1hqzpFoDzspuOw6AmXwEq7q54lD7+WlC0RJe7V3RGp8Z1UEtyeif9gc4FNg==",
       "dependencies": [
-        "unenv",
-        "workerd@1.20261201.1"
-      ],
-      "optionalPeers": [
-        "workerd@1.20261201.1"
+        "miniflare@5.20261210.1",
+        "workerd@1.20261210.1"
       ]
     },
     "@cloudflare/unenv-preset@2.16.2_unenv@2.0.0-rc.24_workerd@1.20261210.1": {
@@ -694,21 +704,18 @@
         "workerd@1.20261210.1"
       ]
     },
-    "@cloudflare/vite-plugin@1.72.1_vite@8.4.4__@types+node@26.6.12__esbuild@0.25.12_wrangler@4.171.0_@types+node@26.6.12_esbuild@0.25.12": {
-      "integrity": "sha512-foFLmXPLy7NcG6NXCUbvc7i3EZHOoHrJoBIhOTKc+H/+d/wyxuQKh1uTE4FrLnbplhpPn6jy6yDxovLAplJQzg==",
+    "@cloudflare/vite-plugin@2.1.1_vite@8.4.4_esbuild@0.25.12": {
+      "integrity": "sha512-zULqKyhD7PAnttamcrYuoCyACAl5YI+8vdaL7gQYWlMx1PPYlsUvbt0dGVl03ai6pLr8thuAkTYotx5ryGvgIA==",
       "dependencies": [
-        "@cloudflare/unenv-preset@2.16.2_unenv@2.0.0-rc.24_workerd@1.20261201.1",
-        "miniflare@5.20261201.0-beta",
+        "@cloudflare/build-output-utils",
+        "@cloudflare/config",
+        "@cloudflare/runtime-types",
+        "@cloudflare/unenv-preset",
+        "miniflare@5.20261210.1",
         "unenv",
         "vite@8.4.4_@types+node@26.6.12_esbuild@0.25.12",
-        "wrangler@4.171.0",
         "ws"
       ]
-    },
-    "@cloudflare/workerd-darwin-64@1.20261201.1": {
-      "integrity": "sha512-3zYOvrvOa2sPrNygPEsrODlvGwq20znmw2pWndOSKPWg2cepdBZfmty90/GhWJJXxmZk6ZSNORFsUEqGTjIBjQ==",
-      "os": ["darwin"],
-      "cpu": ["x64"]
     },
     "@cloudflare/workerd-darwin-64@1.20261208.1": {
       "integrity": "sha512-lUJd9RX0Br8dO7ck9eq7U0LJarHAau54RX70HZRhTTjrYesfD0uFbaJojgEm5LcPY5swkj90qKiGmg38wFe4Aw==",
@@ -720,11 +727,6 @@
       "os": ["darwin"],
       "cpu": ["x64"]
     },
-    "@cloudflare/workerd-darwin-arm64@1.20261201.1": {
-      "integrity": "sha512-oc6uK56CE/VktpEU+cCIKg/o25GwWXPgJjzab7kKUss23Gu3Xqw1y5XKoXnozx40rDmceF4dPXslFGH4dTEtRw==",
-      "os": ["darwin"],
-      "cpu": ["arm64"]
-    },
     "@cloudflare/workerd-darwin-arm64@1.20261208.1": {
       "integrity": "sha512-UdqFpeLp/Ltwk1eXb8hSmrZWem2rZW2EJj1IMukXEZTXS+ISgEzKycQcxt73Zl1dLfE7thuV0aEhnBdyjKKRoA==",
       "os": ["darwin"],
@@ -734,11 +736,6 @@
       "integrity": "sha512-ZeZI9Mqfl5bevpUY98MGpaYMM+P0dlJLQlAkgBwaYSBxIQ0bIIIodv3wJYzqDuTVDrx9vvfaH36YfhTVjKpfjg==",
       "os": ["darwin"],
       "cpu": ["arm64"]
-    },
-    "@cloudflare/workerd-linux-64@1.20261201.1": {
-      "integrity": "sha512-Y+ON1Pd7EFHZXu82kSHC+8/+tcBuSxGPEW0jGU6YC0xk4iY3iieHcDYe9vQDD/NulBZDNqN4eOKJHj8SVR5plQ==",
-      "os": ["linux"],
-      "cpu": ["x64"]
     },
     "@cloudflare/workerd-linux-64@1.20261208.1": {
       "integrity": "sha512-246CgC7hfymTXA5gOnQoVo0Nxq7SFyDK9qcWdbecCHCdnfmqCcKk5zn/Maj6q6Fjlm8k7UxWkQcCoT7F/FTuuA==",
@@ -750,11 +747,6 @@
       "os": ["linux"],
       "cpu": ["x64"]
     },
-    "@cloudflare/workerd-linux-arm64@1.20261201.1": {
-      "integrity": "sha512-9uTVy8ArDk4hvSUlNv03tZP5la9pXPJUw50STbT2UOT40OmDEN8m/ZGAqyOB0Kki7bJwrJGBzZnTyL0x5gGFRQ==",
-      "os": ["linux"],
-      "cpu": ["arm64"]
-    },
     "@cloudflare/workerd-linux-arm64@1.20261208.1": {
       "integrity": "sha512-sKe6p6PHMaLJQHwGRre/hCShJeY7IeAFg3nEYX5vUzf/9i10oXw4mp0t4ZJu5g5QhptwdCPgbrbhi3Xtu1e3GA==",
       "os": ["linux"],
@@ -764,11 +756,6 @@
       "integrity": "sha512-9tbo15YeNmmnYorwOFFM+4UwFyLlVsusn1Qinhmk4Xvz601TZRZj8lsD/zAE9apM3EHaIsbx6XjRVtS4rjhsvw==",
       "os": ["linux"],
       "cpu": ["arm64"]
-    },
-    "@cloudflare/workerd-windows-64@1.20261201.1": {
-      "integrity": "sha512-Vbvb6HttqEwIoB2SNhDfySyubnD+R8aTGv9lqEfg/AFhyqzm6llmRFUuqlCCPp3pNgRGSI1DUhqUVked0A6Pag==",
-      "os": ["win32"],
-      "cpu": ["x64"]
     },
     "@cloudflare/workerd-windows-64@1.20261208.1": {
       "integrity": "sha512-YJ1W/Qmk07nU0IE9jNG/FjY0KulCPRwCaPTBgDZeQH020xNpCerF4pjQOoZDnCb3t1+J9eRqHMyK2LDpnvMegQ==",
@@ -786,22 +773,13 @@
     "@cloudflare/workers-types@5.20261210.1": {
       "integrity": "sha512-Vd0mQBI15mjxeXNt8Md6pALkdVQmVoMzN96TEFQscaku8O//kbYFBQI9KDLMPFNZs2sEFutGhwWgYiS0sfgsGg=="
     },
-    "@cloudflare/workers-utils@0.61.0": {
-      "integrity": "sha512-xJaWBTrLAn/umnvegxIrGemY8wUnKQecmHlPKOcvOHMiLrpKklipTK1XbOk2Qzivpx5yZsiDIjAv9uU8TTIJ6Q==",
-      "dependencies": [
-        "@cspotcode/source-map-support",
-        "chalk",
-        "dotenv",
-        "undici@7.30.2"
-      ]
-    },
     "@cloudflare/workers-utils@0.66.0": {
       "integrity": "sha512-2klezv/NMCoPS1wwHNhBFigKkp/ChoYrUIYZZrcZl4nvfTYIBmlkzTWuCeKYjgpdhJ9+Rc9S93Zk1ikqN2BRwg==",
       "dependencies": [
         "@cspotcode/source-map-support",
         "chalk",
         "dotenv",
-        "undici@8.13.1"
+        "undici"
       ]
     },
     "@cspotcode/source-map-support@0.8.1": {
@@ -1505,7 +1483,7 @@
     "@preact/signals-core@1.15.0": {
       "integrity": "sha512-iYhZ8rLdxFjzrBhQol4fKeSgYUJzjVEqeYeIJdT6EbcFSOpbMtA6org/SdJ2mBxVqvRJVdRD67SH+kKGpNTlMg=="
     },
-    "@preact/signals@2.12.0_preact@11.3.0__preact-render-to-string@6.8.3_preact-render-to-string@6.8.3__preact@11.3.0": {
+    "@preact/signals@2.12.0_preact@11.3.0_preact-render-to-string@6.8.3__preact@11.3.0": {
       "integrity": "sha512-7WhK67IFwHdzpKZftNpzRZWMXq27+sJoP7MtlepdZAMB6UW2U2hQc7mJ5RbtbJem5zzd5EM4+MA/S7Nmu8iQig==",
       "dependencies": [
         "@preact/signals-core",
@@ -1515,7 +1493,7 @@
     "@prefresh/babel-plugin@0.5.3": {
       "integrity": "sha512-57LX2SHs4BX2s1IwCjNzTE2OJeEepRCNf1VTEpbNcUyHfMO68eeOWGDIt4ob9aYlW6PEWZ1SuwNikuoIXANDtQ=="
     },
-    "@prefresh/core@1.5.11_preact@11.3.0__preact-render-to-string@6.8.3_preact-render-to-string@6.8.3__preact@11.3.0": {
+    "@prefresh/core@1.5.11_preact@11.3.0_preact-render-to-string@6.8.3__preact@11.3.0": {
       "integrity": "sha512-Ml00PP8jeHaADxfQqxUs4+M5JS+T5J26UnvPVfsrmlpGw2I3e9XtM0DMeuzkmvg+Tn7VdHSMpLBrDPG0iHoDqQ==",
       "dependencies": [
         "preact@11.3.0_preact-render-to-string@6.8.3"
@@ -1524,7 +1502,7 @@
     "@prefresh/utils@1.2.1": {
       "integrity": "sha512-vq/sIuN5nYfYzvyayXI4C2QkprfNaHUQ9ZX+3xLD8nL3rWyzpxOm1+K7RtMbhd+66QcaISViK7amjnheQ/4WZw=="
     },
-    "@prefresh/vite@2.4.12_preact@11.3.0__preact-render-to-string@6.8.3_vite@8.4.4__@types+node@26.6.12__esbuild@0.25.12_@types+node@26.6.12_esbuild@0.25.12": {
+    "@prefresh/vite@2.4.12_preact@11.3.0_vite@8.4.4_@types+node@26.6.12_esbuild@0.25.12": {
       "integrity": "sha512-FY1fzXpUjiuosznMV0YM7XAOPZjB5FIdWS0W24+XnlxYkt9hNAwwsiKYn+cuTEoMtD/ZVazS5QVssBr9YhpCQA==",
       "dependencies": [
         "@babel/core",
@@ -1900,7 +1878,7 @@
         "@tailwindcss/oxide-win32-x64-msvc"
       ]
     },
-    "@tailwindcss/vite@4.3.5_vite@8.4.4__@types+node@26.6.12__esbuild@0.25.12_@types+node@26.6.12_esbuild@0.25.12": {
+    "@tailwindcss/vite@4.3.5_vite@8.4.4_@types+node@26.6.12_esbuild@0.25.12": {
       "integrity": "sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ==",
       "dependencies": [
         "@tailwindcss/node",
@@ -2578,17 +2556,6 @@
         "mime-db"
       ]
     },
-    "miniflare@5.20261201.0-beta": {
-      "integrity": "sha512-fzuDddbIUf8kSsip5APBAoA3zniIrSdSiiIycXRBFB06B4zC8/++0NEeXu9JelO8ezcKsJpViM8BsL7CzNFNpQ==",
-      "dependencies": [
-        "@cspotcode/source-map-support",
-        "sharp",
-        "undici@7.30.2",
-        "workerd@1.20261201.1",
-        "ws",
-        "youch"
-      ]
-    },
     "miniflare@5.20261208.1": {
       "integrity": "sha512-sw2IubEPKq5wjnFbSUUsb3kFv2VBaAKf52rzM9FZbAR1Le0euWVSAIfb1BIcpsE42kShKYl6zmsrpI5uDkELOQ==",
       "dependencies": [
@@ -2596,7 +2563,7 @@
         "@cspotcode/source-map-support",
         "@types/ws",
         "sharp",
-        "undici@8.13.1",
+        "undici",
         "workerd@1.20261208.1",
         "ws",
         "youch",
@@ -2610,7 +2577,7 @@
         "@cspotcode/source-map-support",
         "@types/ws",
         "sharp",
-        "undici@8.13.1",
+        "undici",
         "workerd@1.20261210.1",
         "ws",
         "youch",
@@ -2982,9 +2949,6 @@
     "undici-types@8.9.0": {
       "integrity": "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="
     },
-    "undici@7.30.2": {
-      "integrity": "sha512-mLyPQnHwUxaM/rideoK/+KL8DaAJLRl4aBCfmX444aCSLnIaomqPLtNRe2jdCYcsk5wZzXrDIQC8ZeYNRAYyIA=="
-    },
     "undici@8.13.1": {
       "integrity": "sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg=="
     },
@@ -3059,18 +3023,6 @@
     "which-module@2.0.1": {
       "integrity": "sha512-iBdZ57RDvnOR9AGBhML2vFZf7h8vmBjhoaZqODJBFWHVtKkDmKuHai3cx5PgVMrX5YDNp27AofYbAwctSS+vhQ=="
     },
-    "workerd@1.20261201.1": {
-      "integrity": "sha512-HbaelaaUD7TvytkuIadqsHyHIV95bIdP9GCFKhcPFc1hsvBXNOAhC97cpgl9YLlWuql2AGBFzchyjxmjQv5Biw==",
-      "optionalDependencies": [
-        "@cloudflare/workerd-darwin-64@1.20261201.1",
-        "@cloudflare/workerd-darwin-arm64@1.20261201.1",
-        "@cloudflare/workerd-linux-64@1.20261201.1",
-        "@cloudflare/workerd-linux-arm64@1.20261201.1",
-        "@cloudflare/workerd-windows-64@1.20261201.1"
-      ],
-      "scripts": true,
-      "bin": true
-    },
     "workerd@1.20261208.1": {
       "integrity": "sha512-HnSftyCrYnvM7NpTs9Fp/NHLIG4PFw4CFDn5uX+2pncH/EmtB0VFyC9JCnJG/ay1TX3HiyTLzMGhCCUN9/oMUA==",
       "optionalDependencies": [
@@ -3095,35 +3047,13 @@
       "scripts": true,
       "bin": true
     },
-    "wrangler@4.171.0": {
-      "integrity": "sha512-pXilcA3/5anwhJxMXvkI+FAG6s4zReAMdIVqprK14duLgAoV6/CLBsg1Zl30nUuflUCMiIWJzDvAUiFSNJDi3w==",
-      "dependencies": [
-        "@cloudflare/kv-asset-handler",
-        "@cloudflare/unenv-preset@2.16.2_unenv@2.0.0-rc.24_workerd@1.20261201.1",
-        "@cloudflare/workers-utils@0.61.0",
-        "@cspotcode/source-map-support",
-        "@types/yargs",
-        "cloudflare",
-        "devtools-protocol",
-        "esbuild@0.28.2",
-        "miniflare@5.20261201.0-beta",
-        "path-to-regexp",
-        "undici@7.30.2",
-        "unenv",
-        "workerd@1.20261201.1"
-      ],
-      "optionalDependencies": [
-        "fsevents"
-      ],
-      "bin": true
-    },
     "wrangler@4.175.0": {
       "integrity": "sha512-tUPQf16fLCQk/JtsgVz5PksgL3+5xTbHek/pxw/PgJ4zxWA2KCUdKDiEZKlwvOIP6FYgBx9Y/EtmzJSnjIkFkQ==",
       "dependencies": [
         "@cloudflare/kv-asset-handler",
-        "@cloudflare/unenv-preset@2.16.2_unenv@2.0.0-rc.24_workerd@1.20261210.1",
+        "@cloudflare/unenv-preset",
         "@cloudflare/workers-types@5.20261210.1",
-        "@cloudflare/workers-utils@0.66.0",
+        "@cloudflare/workers-utils",
         "@cspotcode/source-map-support",
         "@types/yargs",
         "cloudflare",
@@ -3131,7 +3061,7 @@
         "esbuild@0.28.2",
         "miniflare@5.20261210.1",
         "path-to-regexp",
-        "undici@8.13.1",
+        "undici",
         "unenv",
         "workerd@1.20261210.1"
       ],
@@ -3217,7 +3147,8 @@
       "jsr:@std/path@^1.1.6",
       "npm:@aws-sdk/client-s3@^3.1189.0",
       "npm:@aws-sdk/s3-request-presigner@^3.1189.0",
-      "npm:@cloudflare/vite-plugin@^1.72.0",
+      "npm:@cloudflare/config@1.2.0",
+      "npm:@cloudflare/vite-plugin@^2.0.3",
       "npm:@openauthjs/openauth@0.4.3",
       "npm:@pdf-lib/fontkit@1.1.1",
       "npm:@preact/signals@^2.12.0",
