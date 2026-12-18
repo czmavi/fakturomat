@@ -64,7 +64,10 @@ export default function ContactSelect(props: Props) {
         setError("Kontakt se nepodařilo uložit. Zkuste to znovu.");
         return;
       }
-      const result = await response.json();
+      const result: {
+        error?: string;
+        contact?: { id: string; name: string };
+      } = await response.json();
       if (!response.ok) {
         setError(
           typeof result.error === "string"

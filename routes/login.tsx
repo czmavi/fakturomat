@@ -61,7 +61,8 @@ export const handler = define.handlers<LoginData>({
 
     if (link) {
       // Consume the password proof without giving the browser a second session.
-      const { token, user } = await authResponse.json();
+      const { token, user }: { token: string; user: { id: string } } =
+        await authResponse.json();
       const proof = await runtime().DB.prepare(
         "DELETE FROM auth_sessions WHERE token = ? AND user_id = ? AND sso_subject IS NULL RETURNING user_id",
       ).bind(token, user.id).first<{ user_id: string }>();

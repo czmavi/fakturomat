@@ -113,7 +113,8 @@ export async function refreshPair(tokens: Tokens): Promise<Tokens> {
   });
   if (response.status === 403) throw new SsoError("forbidden");
   if (!response.ok) throw new SsoError("expired");
-  const pair = await response.json();
+  const pair: { access_token: string; refresh_token: string } = await response
+    .json();
   return tokenPair({
     access: pair?.access_token,
     refresh: pair?.refresh_token,
@@ -156,7 +157,7 @@ export async function currentRole(
   if (response.status === 401) throw new SsoError("expired");
   if (response.status === 403) throw new SsoError("forbidden");
   if (response.status !== 200) throw new SsoError("invalid");
-  const result = await response.json();
+  const result: Record<string, unknown> = await response.json();
   if (
     result?.id !== subject || result?.clientID !== clientID ||
     (result.role !== "user" && result.role !== "admin")

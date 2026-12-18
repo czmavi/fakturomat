@@ -98,7 +98,13 @@ export async function lookupAres(
       throw new AresError("Subjekt s tímto IČO nebyl v ARES nalezen.", 404);
     }
     if (!response.ok) throw new Error("ARES unavailable");
-    const data = await response.json();
+    const data: {
+      ico?: unknown;
+      obchodniJmeno?: unknown;
+      pravniForma?: unknown;
+      dic?: unknown;
+      sidlo?: Record<string, unknown>;
+    } = await response.json();
     if (
       data.ico !== ico || typeof data.obchodniJmeno !== "string" ||
       !data.obchodniJmeno.trim()

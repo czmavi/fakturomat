@@ -1,4 +1,5 @@
 import { readInvoiceFile } from "@/domain/expenses/files.ts";
+import type { Contact } from "@/domain/contacts/types.ts";
 import { D1ExpenseAttachmentRepository } from "@/repositories/expense_attachment_repository.ts";
 import { getObjectStorage } from "@/services/storage/storage_factory.ts";
 import { sha256Hex } from "@/services/storage/integrity.ts";
@@ -15,10 +16,20 @@ import {
 import { ExpenseValidationError } from "@/services/expense_service.ts";
 import { createPdfProof } from "@/services/expense_pdf_proof.ts";
 
+export type ExpenseExtraction =
+  & Awaited<ReturnType<ExpensePdfService["extract"]>>
+  & {
+    proof: string;
+    contacts: Contact[];
+  };
+
 export const handler = define.handlers({
   async POST(ctx) {
     const form = await ctx.req.formData();
-    const respond = (data: unknown, status = 200) =>
+    const respond = (
+      data: ExpenseExtraction | { error: string },
+      status = 200,
+    ) =>
       Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
     if (!isValidCsrfToken(ctx.state.csrfToken, form.get("csrf_token"))) {
       return respond(
