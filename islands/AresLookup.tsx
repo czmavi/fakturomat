@@ -34,12 +34,12 @@ export default function AresLookup(
     let failure: unknown;
     try {
       const response = await fetch(`/api/ares?ico=${encodeURIComponent(ico)}`);
-      const result = await response.json();
       if (!response.ok) {
-        throw new Error(result.error || "Načtení z ARES se nezdařilo.");
+        const { error }: { error?: string } = await response.json();
+        throw new Error(error || "Načtení z ARES se nezdařilo.");
       }
+      const company: AresCompany = await response.json();
       if (!form.isConnected || icoField.value.trim() !== ico) return;
-      const company = result as AresCompany;
       const fields: Record<string, string> = {
         [organization ? "official_name" : "name"]: company.name,
         ico: company.ico,

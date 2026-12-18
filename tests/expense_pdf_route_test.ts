@@ -4,7 +4,10 @@ import type { State } from "@/utils.ts";
 import { withRuntime } from "@/config/runtime.ts";
 import { getDb } from "@/database/client.ts";
 import { D1OrganizationRepository } from "@/repositories/organization_repository.ts";
-import { handler } from "@/routes/o/[organizationId]/expenses/extract.ts";
+import {
+  type ExpenseExtraction,
+  handler,
+} from "@/routes/o/[organizationId]/expenses/extract.ts";
 import { assert, testRuntime } from "./d1_test_helper.ts";
 
 Deno.test("PDF extraction reads Cloudflare bindings and returns a useful JSON error", async () => {
@@ -56,7 +59,8 @@ Deno.test("PDF extraction reads Cloudflare bindings and returns a useful JSON er
       assert(
         response.headers.get("content-type")?.includes("application/json"),
       );
-      assert((await response.json()).error.includes("limit"));
+      const { error }: { error: string } = await response.json();
+      assert(error.includes("limit"));
     });
   } finally {
     globalThis.fetch = originalFetch;
@@ -238,8 +242,9 @@ Deno.test("Existing expense AI reads only its authorized attachment, proposes de
       assert((await request(crypto.randomUUID())).status === 404);
       assert(calls === 0, "Unauthorized lookup reached external service");
       const response = await request(attachmentId);
-      const result = await response.json();
+      const result: ExpenseExtraction = await response.json();
       assert(response.status === 200, JSON.stringify(result));
+      assert(result.values.details);
       assert(
         result.values.contactId === contact!.id &&
           result.values.details.items[0].totalAmount === "121.00",
@@ -264,7 +269,8 @@ Deno.test("Existing expense AI reads only its authorized attachment, proposes de
         contact!.id,
         userId,
       );
-      const noMatch = await (await request(attachmentId)).json();
+      const noMatch: ExpenseExtraction = await (await request(attachmentId))
+        .json();
       assert(
         noMatch.values.contactId === "" && noMatch.supplier.ico === "87654321",
         "Missing new contact proposal",

@@ -2,6 +2,7 @@ import { App, csrf } from "fresh";
 import { mockIssuer } from "./caretsix_issuer.ts";
 import { hashPassword } from "better-auth/crypto";
 import { withRuntime } from "@/config/runtime.ts";
+import type { AuthenticatedUser } from "@/domain/auth/types.ts";
 import { handler as start } from "@/routes/login/sso.ts";
 import { handler as finish } from "@/routes/auth/callback.ts";
 import { handler as login } from "@/routes/login.tsx";
@@ -98,18 +99,23 @@ async function setup() {
     );
     return cookie(res, "fakturomat.session_token");
   }
+  async function currentUser(session: string): Promise<AuthenticatedUser> {
+    const response = await request("/api/private", session);
+    assert(response.status === 200);
+    return await response.json();
+  }
   function close() {
     globalThis.fetch = original;
     env.DB.sqlite.close();
   }
-  return { env, request, control, begin, signIn, close };
+  return { env, request, control, begin, signIn, currentUser, close };
 }
 
 Deno.test("SSO admins can assign existing organizations to themselves in the same session", async () => {
   const t = await setup();
   try {
     const session = await t.signIn(), db = t.env.DB.sqlite;
-    const { id } = await (await t.request("/api/private", session)).json();
+    const { id } = await t.currentUser(session);
     const a = crypto.randomUUID(),
       b = crypto.randomUUID(),
       c = crypto.randomUUID();
@@ -210,16 +216,12 @@ Deno.test("SSO role changes apply to the next HTTP operation, with local organiz
       !db.prepare("SELECT id FROM users WHERE email = 'denied@example.test'")
         .get(),
     );
-    const ordinary = await t.request("/api/private", session);
-    assert(
-      ordinary.status === 200 && (await ordinary.json()).isAdmin === false,
-    );
+    assert((await t.currentUser(session)).isAdmin === false);
     t.control.status = 403;
     const revoked = await t.request("/api/private", session);
-    assert(
-      revoked.status === 403 &&
-        (await revoked.json()).error.includes("přístup"),
-    );
+    assert(revoked.status === 403);
+    const { error }: { error: string } = await revoked.json();
+    assert(error.includes("přístup"));
     t.control.status = 200;
     assert((await t.request("/api/private", session)).status === 401);
   } finally {
@@ -389,15 +391,15 @@ Deno.test("email collision requires password proof; linked identity and password
     const linking = await t.begin(proof);
     const response = await t.request(linking.path, linking.browser);
     const sso = cookie(response, "fakturomat.session_token");
-    assert((await (await t.request("/api/private", sso)).json()).isAdmin);
+    assert((await t.currentUser(sso)).isAdmin);
     const checks = t.control.roleChecks;
-    const local = await (await t.request("/api/private", localSession)).json();
+    const local = await t.currentUser(localSession);
     assert(
       local.id === id && !local.isAdmin && t.control.roleChecks === checks,
     );
     t.control.properties.email = "renamed@example.test";
     const next = await t.signIn();
-    assert((await (await t.request("/api/private", next)).json()).id === id);
+    assert((await t.currentUser(next)).id === id);
     t.control.timeout = true;
     assert((await t.request("/logout", next, {})).status === 303);
     assert((await t.request("/api/private", next)).status === 401);
