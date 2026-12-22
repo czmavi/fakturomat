@@ -146,6 +146,9 @@ export function createHttpTracer(send: typeof fetch = fetch) {
     const end = nano(Math.max(start, Date.now()));
     const url = new URL(request.url);
     const failed = exception || (status !== undefined && status >= 400);
+    // Fresh can raise an exception for an unknown route. Control alerts on
+    // either ERROR or an exception event, so keep only the HTTP details here.
+    const unmatched404 = status === 404 && !route;
     const attributes: SpanAttribute[] = [
       { key: "http.request.method", value: { stringValue: method } },
     ];
@@ -179,8 +182,8 @@ export function createHttpTracer(send: typeof fetch = fetch) {
       startTimeUnixNano: nano(start),
       endTimeUnixNano: end,
       attributes,
-      status: { code: failed ? 2 : 0 },
-      events: exception
+      status: { code: failed && !unmatched404 ? 2 : 0 },
+      events: exception && !unmatched404
         ? [{
           name: "exception",
           timeUnixNano: end,

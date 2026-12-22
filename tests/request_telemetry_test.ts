@@ -84,7 +84,7 @@ Deno.test("OTLP mock receives bounded sanitized success, failure and exception s
   );
 });
 
-Deno.test("Only failed HTTP spans include the requested path for matched and unmatched Fresh routes", async () => {
+Deno.test("Fresh 404s retain the requested path and only matched routes report an error", async () => {
   const { App } = await import("fresh");
   const app = new App();
   app.use((ctx) => {
@@ -96,10 +96,16 @@ Deno.test("Only failed HTTP spans include the requested path for matched and unm
     () => new Response(null, { status: 503 }),
   );
   app.get("/health", () => new Response("ok"));
+  app.get("/documents/:id", () => new Response(null, { status: 404 }));
   const handler = app.handler();
   const spans: {
     name: string;
-    attributes: { key: string; value: { stringValue?: string } }[];
+    status: { code: number };
+    events: { name: string }[];
+    attributes: {
+      key: string;
+      value: { stringValue?: string; intValue?: string };
+    }[];
   }[] = [];
   const trace = createHttpTracer((_url, init) => {
     const body = String(init?.body);
@@ -114,6 +120,7 @@ Deno.test("Only failed HTTP spans include the requested path for matched and unm
       "/missing/page.html",
       "/health",
       "/" + "a".repeat(MAX_TRACE_PATH_LENGTH),
+      "/documents/missing",
     ]
   ) {
     const req = new Request(
@@ -131,7 +138,17 @@ Deno.test("Only failed HTTP spans include the requested path for matched and unm
     "GET",
     "GET /health",
     "GET",
+    "GET /documents/:id",
   ]);
+  assert.deepEqual(spans.map((s) => s.status.code), [2, 0, 0, 0, 2]);
+  assert.deepEqual(spans[1].events, []);
+  for (const i of [1, 3, 4]) {
+    assert.equal(
+      spans[i].attributes.find((a) => a.key === "http.response.status_code")
+        ?.value.intValue,
+      "404",
+    );
+  }
   const attr = (i: number, key: string) =>
     spans[i].attributes.find((a) => a.key === key)?.value.stringValue;
   assert.equal(attr(0, "http.route"), "/o/:org/invoices/:invoice");
@@ -149,4 +166,6 @@ Deno.test("Only failed HTTP spans include the requested path for matched and unm
     attr(3, "url.path"),
     "/" + "a".repeat(MAX_TRACE_PATH_LENGTH - 1),
   );
+  assert.equal(attr(4, "url.path"), "/documents/missing");
+  assert.equal(attr(4, "http.route"), "/documents/:id");
 });

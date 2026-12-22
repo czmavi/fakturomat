@@ -231,6 +231,12 @@ vynechávají query, fragment, těla a hlavičky. Export ze serveru se neopakuje
 timeout 3 s; lokální limit je 2 000 spanů/min na izolát, společný limit napříč
 izoláty vynucuje Control (429).
 
+Pokud Fresh nenajde odpovídající trasu a vrátí HTTP 404, span si zachová
+`url.path` i HTTP stav. Do Controlu se odešle se stavem `UNSET` bez události
+`exception`. Zůstane v běžné historii 24 hodin a nespustí upozornění na Slacku.
+HTTP 404 na rozpoznané trase (například chybějící doklad) se dál hlásí jako
+chyba, stejně jako ostatní HTTP 4xx a 5xx.
+
 1. V CaretSix Control otevřete **Fakturomat → Traces**. Použijte serverový klíč
    této aplikace; pokud ho nemá, vygenerujte ho. Rotace zneplatní starý klíč.
 2. V Cloudflare otevřete **Workers & Pages → fakturomat → Settings → Variables

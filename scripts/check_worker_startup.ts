@@ -59,6 +59,8 @@ if (import.meta.main) {
   let fioRequests = 0;
   const exportedHealth: number[] = [];
   const exceptionExport = Promise.withResolvers<void>();
+  const missingPath = "/missing-telemetry-test";
+  const missingExport = Promise.withResolvers<void>();
   let invalidExport = false;
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules,
@@ -104,6 +106,9 @@ if (import.meta.main) {
           a.key === "http.response.status_code"
         )?.value.intValue,
       );
+      const path = spans[0].attributes.find((a: { key: string }) =>
+        a.key === "url.path"
+      )?.value.stringValue;
       if (
         request.url !== "https://controlpanel.caretsix.com/v1/traces" ||
         request.method !== "POST" ||
@@ -113,8 +118,15 @@ if (import.meta.main) {
         spans.length !== 1 || raw.includes(canary) || sensitive.some((value) =>
           raw.includes(value)
         ) ||
-        (status >= 400 && spans[0].status.code !== 2)
+        (status >= 400 && path !== missingPath && spans[0].status.code !== 2)
       ) invalidExport = true;
+      if (path === missingPath) {
+        if (
+          status !== 404 || spans[0].status.code !== 0 ||
+          spans[0].events.length !== 0
+        ) invalidExport = true;
+        missingExport.resolve();
+      }
       if (
         status === 500 && spans[0].events?.length === 1 &&
         spans[0].events[0].name === "exception"
@@ -186,6 +198,12 @@ if (import.meta.main) {
       for (const statement of splitSql(sql)) await db.prepare(statement).run();
     }
     await checkHealth(200);
+    const missing = await mf.dispatchFetch(
+      `https://fakturomat.test${missingPath}`,
+      { redirect: "manual" },
+    );
+    if (missing.status !== 404) throw new Error("Expected unknown route 404");
+    await missing.body?.cancel();
     for (
       const path of [
         "/dashboard",
@@ -858,11 +876,14 @@ if (import.meta.main) {
     if (broken.status !== 500) throw new Error("Expected Fresh error response");
     await broken.body?.cancel();
     await Promise.race([
-      exceptionExport.promise,
+      Promise.all([exceptionExport.promise, missingExport.promise]),
       new Promise<never>((_, reject) =>
         AbortSignal.timeout(4000).addEventListener(
           "abort",
-          () => reject(new Error("Missing exception event for Fresh 500")),
+          () =>
+            reject(
+              new Error("Missing Fresh 500 exception or unmatched 404 span"),
+            ),
         )
       ),
     ]);
